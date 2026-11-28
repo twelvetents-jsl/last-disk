@@ -1,0 +1,36 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Crypto and filesystem properties on save",
+      "description": "Any change to crypto, container or FAT12 code re-runs their property suites at once (seal round-trip, tamper, FAT copies, 8.3 names).",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(src/lib/(crypto|container|fat12|geometry|fit)\\.js|test/.*\\.test\\.js)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/gate.mjs crypto-fs-properties -- npm test"
+      },
+      "timeout": 240
+    },
+    {
+      "name": "Security review request",
+      "description": "When security-critical files change, ask for the security-reviewer pass before moving on.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(src/lib/(crypto|container)\\.js|viewer/viewer\\.js)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A security-critical file changed. Before continuing with the next task, re-read .kiro/steering/security.md and check this change against every rule. Note in .kiro/specs/last-disk/security-review.md that a security-reviewer pass is due for this file."
+      }
+    },
+    {
+      "name": "Disk gate before stopping",
+      "description": "Before ending a turn: full tests, the 24 KB viewer budget, a full sample export that must fit in exactly 1,474,560 bytes (check-export-size), and the test-only import guard.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node scripts/gate.mjs disk-gate -- npm test && node scripts/check-viewer-size.mjs && node scripts/check-export-size.mjs && node scripts/check-test-only.mjs"
+      },
+      "timeout": 300
+    }
+  ]
+}

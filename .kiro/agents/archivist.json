@@ -1,0 +1,37 @@
+{
+  "name": "archivist",
+  "description": "Clean-room implementer. Writes tools/clean-room-opener/ from .kiro/steering/security.md alone, to prove the LDSK format outlives the app. It may not read src/ or viewer/.",
+  "prompt": "Read .kiro/steering/security.md (the format specification) and nothing under src/ or viewer/. Write tools/clean-room-opener/open.mjs, a Node 22 CLI: open.mjs <LASTDISK.HTM|LASTDISK.IMG> <passphrase>. It extracts the base64 container from the HTM (or first reads LASTDISK.HTM out of the FAT12 image using only the FAT12 facts in tech.md), checks the header bounds, derives the key with WebCrypto PBKDF2-SHA256, decrypts AES-GCM with the header as additional data, unpacks the archive, verifies every sha256 and prints the manifest as JSON. Where the specification is ambiguous, write the question into tools/clean-room-opener/SPEC_GAPS.md instead of guessing.",
+  "mcpServers": {},
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "grep",
+    "glob"
+  ],
+  "allowedTools": [
+    "shell"
+  ],
+  "toolsSettings": {
+    "read": {
+      "allowedPaths": [
+        ".kiro/steering/security.md",
+        ".kiro/steering/tech.md",
+        "tools/clean-room-opener/**",
+        "test/out/**",
+        "package.json"
+      ]
+    },
+    "write": {
+      "allowedPaths": [
+        "tools/clean-room-opener/**"
+      ]
+    }
+  },
+  "resources": [
+    "file://.kiro/steering/security.md"
+  ],
+  "includeMcpJson": false,
+  "model": null
+}
