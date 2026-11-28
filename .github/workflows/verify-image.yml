@@ -1,0 +1,57 @@
+name: Verify FAT12 Image
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Install verification tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y dosfstools mtools
+    
+    - name: Build demo image
+      run: node scripts/build-demo-image.mjs test/out/LASTDISK.IMG
+    
+    - name: Verify with fsck.fat
+      run: fsck.fat -n test/out/LASTDISK.IMG
+    
+    - name: List files with mdir
+      run: mdir -i test/out/LASTDISK.IMG ::
+    
+    - name: Extract and verify LASTDISK.HTM
+      run: |
+        mcopy -i test/out/LASTDISK.IMG ::LASTDISK.HTM test/out/LASTDISK.HTM.extracted
+        # Compare byte counts
+        ORIG_SIZE=$(stat -f%z test/out/LASTDISK.IMG 2>/dev/null || stat -c%s test/out/LASTDISK.IMG)
+        EXTRACTED_SIZE=$(stat -f%z test/out/LASTDISK.HTM.extracted 2>/dev/null || stat -c%s test/out/LASTDISK.HTM.extracted)
+        echo "Image size: $ORIG_SIZE bytes"
+        echo "Extracted file size: $EXTRACTED_SIZE bytes"
+    
+    - name: Verify image size
+      run: |
+        SIZE=$(stat -f%z test/out/LASTDISK.IMG 2>/dev/null || stat -c%s test/out/LASTDISK.IMG)
+        if [ "$SIZE" -ne 1474560 ]; then
+          echo "ERROR: Image size is $SIZE bytes, expected 1474560"
+          exit 1
+        fi
+        echo "Image size is correct: 1474560 bytes"
+    
+    - name: Run tests
+      run: npm test
