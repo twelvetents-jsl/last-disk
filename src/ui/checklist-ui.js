@@ -1,0 +1,238 @@
+/**
+ * src/ui/checklist-ui.js — Checklist screen (task 13)
+ *
+ * Shows all 12 Ready.gov essentials (+ 2 "our addition" groups),
+ * progress "n of 12 essentials", Ready.gov citation with links,
+ * per-category items panel, and sound toggle.
+ */
+
+import { CHECKLIST_DATA } from '../lib/checklist.js';
+import { getState, subscribe } from '../store.js';
+import { mountItems } from './items.js';
+import { isSoundEnabled, setSoundEnabled } from './sound.js';
+import { navigate } from '../main.js';
+
+const READYGOV_URL = 'https://www.ready.gov/financial-preparedness';
+const READYGOV_KIT_URL = 'https://www.ready.gov/kit';
+
+function countEssentials(items) {
+  // Essential items are those NOT in custom groups
+  const essentialCats = new Set(
+    CHECKLIST_DATA.filter(c => !c.isCustom).map(c => c.id)
+  );
+  const covered = new Set();
+  for (const it of items) {
+    if (essentialCats.has(it.category)) covered.add(it.category);
+  }
+  // 12 essentials = items (not categories)
+  // Track which individual checklist items are covered
+  let n = 0;
+  for (const cat of CHECKLIST_DATA) {
+    if (cat.isCustom) continue;
+    for (const item of cat.items) {
+      const hasItem = items.some(i => i.category === cat.id);
+      if (hasItem) n++;
+    }
+  }
+  return Math.min(12, n);
+}
+
+function totalEssentials() {
+  return CHECKLIST_DATA.filter(c => !c.isCustom).reduce((s, c) => s + c.items.length, 0);
+}
+
+export async function mountChecklist(container) {
+  container.innerHTML = '';
+
+  if (!document.getElementById('checklist-css')) {
+    const s = document.createElement('style');
+    s.id = 'checklist-css';
+    s.textContent = `
+.checklist-wrap { display:flex;flex-direction:column;gap:var(--space-md); }
+.checklist-header { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem; }
+.checklist-progress { font-size:1rem;font-weight:600; }
+.checklist-progress-bar { background:var(--color-border);border-radius:4px;height:10px;overflow:hidden;width:200px; }
+.checklist-progress-fill { height:100%;background:#4a9;transition:width .3s; }
+.checklist-citation { font-size:.82rem;color:var(--color-text-secondary);margin-top:.1rem; }
+.checklist-citation a { color:var(--color-accent); }
+.checklist-sound { display:flex;align-items:center;gap:.5rem;font-size:.88rem; }
+.checklist-groups { display:flex;flex-direction:column;gap:var(--space-md); }
+.checklist-group {
+  border:1px solid var(--color-border);border-radius:.5rem;overflow:hidden;
+}
+.checklist-group__header {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.6rem var(--space-md);background:var(--color-surface);cursor:pointer;
+  user-select:none;
+}
+.checklist-group__header:focus { outline:2px solid var(--color-accent); }
+.checklist-group__title { font-weight:600;margin:0; }
+.checklist-group__badge {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:1.4rem;height:1.4rem;border-radius:.7rem;
+  background:var(--color-accent);color:#fff;font-size:.75rem;font-weight:700;
+  padding:0 .3rem;
+}
+.checklist-group__badge--empty { background:var(--color-border);color:var(--color-text-secondary); }
+.checklist-group__custom-badge {
+  font-size:.75rem;padding:.1rem .4rem;border-radius:.2rem;
+  background:#e8f4ff;border:1px solid #aad;color:#336;
+}
+.checklist-group__body { padding:var(--space-md); }
+.checklist-items-list { list-style:none;margin:0 0 .75rem;padding:0; }
+.checklist-items-list li { display:flex;align-items:center;gap:.5rem;padding:.2rem 0; }
+.checklist-items-list .check { font-size:1rem; }
+.checklist-items-list .item-desc { font-size:.88rem;color:var(--color-text-secondary); }
+.checklist-group--collapsed .checklist-group__body { display:none; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  const state = await getState();
+  const items = state.items;
+  const sealed = state.meta.sealed;
+
+  const nEssentials = countEssentials(items);
+  const totalE = totalEssentials();
+
+  const wrap = document.createElement('div');
+  wrap.className = 'checklist-wrap';
+
+  // ── Header ────────────────────────────────────────────────────────────
+
+  const header = document.createElement('div');
+  header.className = 'checklist-header';
+
+  const progressDiv = document.createElement('div');
+  const pct = totalE > 0 ? Math.round((nEssentials / totalE) * 100) : 0;
+  progressDiv.innerHTML = `
+    <div class="checklist-progress" aria-live="polite">
+      ${nEssentials} of ${totalE} essentials
+    </div>
+    <div class="checklist-progress-bar" role="progressbar"
+         aria-valuenow="${nEssentials}" aria-valuemin="0" aria-valuemax="${totalE}"
+         aria-label="Checklist progress">
+      <div class="checklist-progress-fill" style="width:${pct}%"></div>
+    </div>
+    <div class="checklist-citation">
+      Based on <a href="${READYGOV_URL}" target="_blank" rel="noopener noreferrer">
+        Ready.gov Financial Preparedness</a> and
+      <a href="${READYGOV_KIT_URL}" target="_blank" rel="noopener noreferrer">Build a Kit</a>
+    </div>
+  `;
+  header.appendChild(progressDiv);
+
+  // Sound toggle
+  const soundDiv = document.createElement('div');
+  soundDiv.className = 'checklist-sound';
+  const soundCheck = document.createElement('input');
+  soundCheck.type = 'checkbox';
+  soundCheck.id = 'sound-toggle';
+  soundCheck.checked = isSoundEnabled();
+  soundCheck.setAttribute('aria-label', 'Enable drive sounds');
+  const soundLabel = document.createElement('label');
+  soundLabel.htmlFor = 'sound-toggle';
+  soundLabel.textContent = 'Drive sounds';
+  soundCheck.addEventListener('change', () => setSoundEnabled(soundCheck.checked));
+  soundDiv.appendChild(soundCheck);
+  soundDiv.appendChild(soundLabel);
+  header.appendChild(soundDiv);
+
+  wrap.appendChild(header);
+
+  // ── Groups ────────────────────────────────────────────────────────────
+
+  const groups = document.createElement('div');
+  groups.className = 'checklist-groups';
+
+  for (const cat of CHECKLIST_DATA) {
+    const catItems = items.filter(i => i.category === cat.id);
+    const nCovered = catItems.length;
+
+    const group = document.createElement('div');
+    group.className = 'checklist-group';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'checklist-group__header';
+    hdr.setAttribute('tabindex', '0');
+    hdr.setAttribute('role', 'button');
+    hdr.setAttribute('aria-expanded', 'false');
+    hdr.setAttribute('aria-controls', `grp-${cat.id}`);
+
+    hdr.innerHTML = `
+      <span class="checklist-group__title">${esc(cat.title)}</span>
+      <span style="display:flex;gap:.4rem;align-items:center;">
+        ${cat.isCustom ? `<span class="checklist-group__custom-badge">Our suggestion</span>` : ''}
+        <span class="checklist-group__badge ${nCovered === 0 ? 'checklist-group__badge--empty' : ''}"
+              aria-label="${nCovered} of ${cat.items.length} items added">
+          ${nCovered}/${cat.items.length}
+        </span>
+      </span>
+    `;
+
+    const body = document.createElement('div');
+    body.className = 'checklist-group__body';
+    body.id = `grp-${cat.id}`;
+
+    // Checklist sub-items
+    const ul = document.createElement('ul');
+    ul.className = 'checklist-items-list';
+    for (const checkItem of cat.items) {
+      const hasIt = items.some(i => i.category === cat.id);
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span class="check" aria-hidden="true">${hasIt ? '✅' : '☐'}</span>
+        <div>
+          <div>${esc(checkItem.title)}</div>
+          <div class="item-desc">${esc(checkItem.description)}</div>
+        </div>
+      `;
+      ul.appendChild(li);
+    }
+    body.appendChild(ul);
+
+    // Items sub-mount (expandable)
+    const subContainer = document.createElement('div');
+    body.appendChild(subContainer);
+
+    let expanded = false;
+    function toggleGroup() {
+      expanded = !expanded;
+      group.classList.toggle('checklist-group--collapsed', !expanded);
+      hdr.setAttribute('aria-expanded', String(expanded));
+      if (expanded) {
+        mountItems(subContainer, cat.id);
+      } else {
+        subContainer.innerHTML = '';
+      }
+    }
+    // Start collapsed
+    group.classList.add('checklist-group--collapsed');
+
+    hdr.addEventListener('click', toggleGroup);
+    hdr.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(); }
+    });
+
+    group.appendChild(hdr);
+    group.appendChild(body);
+    groups.appendChild(group);
+  }
+
+  wrap.appendChild(groups);
+
+  // ── Manage all items link ─────────────────────────────────────────────
+
+  const allBtn = document.createElement('button');
+  allBtn.textContent = '📂 Manage all items';
+  allBtn.addEventListener('click', () => {
+    // Open items directly in a simple overlay inside main
+    const c = document.getElementById('main-content');
+    if (c) { c.innerHTML = ''; mountItems(c); }
+  });
+  wrap.appendChild(allBtn);
+
+  container.appendChild(wrap);
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
