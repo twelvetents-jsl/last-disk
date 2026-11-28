@@ -64,6 +64,18 @@ async function generateDemoDisk() {
   return { htm, label, files };
 }
 
+/**
+ * Create a downloadable blob from HTM content
+ */
+function createDownloadLink(htm, filename) {
+  const blob = new Blob([htm], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  return { a, url };
+}
+
 export async function mountDemo(container) {
   container.innerHTML = '';
 
@@ -132,6 +144,7 @@ export async function mountDemo(container) {
   font-size: 0.9rem;
   word-break: break-all;
   margin: 0.5rem 0;
+  user-select: all;
 }
 .demo-actions {
   display: flex;
@@ -188,8 +201,9 @@ export async function mountDemo(container) {
     info.innerHTML = `
       <h3>How to use this demo:</h3>
       <ol>
-        <li><strong>Open the sealed disk</strong> by clicking "Drill (verify)" or going to the drill screen</li>
-        <li>When prompted, enter the passphrase: <span class="demo-passphrase">demo</span></li>
+        <li><strong>Download the sealed disk</strong> using the button below</li>
+        <li>Go to the <strong>Drill (verify)</strong> screen and choose the downloaded file</li>
+        <li>When prompted, enter the passphrase: <span class="demo-passphrase" onclick="this.select ? this.select() : this.setSelectionRange(0, this.textContent.length)">demo</span></li>
         <li>Verify that all ${files.length} sample documents decrypt and show correctly</li>
         <li>Explore the other screens using the navigation menu at the top</li>
       </ol>
@@ -217,18 +231,23 @@ export async function mountDemo(container) {
     actions.className = 'demo-actions';
     actions.style.marginTop = 'var(--space-lg)';
 
-    const btnDrill = document.createElement('button');
-    btnDrill.className = 'primary';
-    btnDrill.textContent = 'Open Sealed Disk (Drill)';
-    btnDrill.addEventListener('click', () => {
-      // Store the demo HTM temporarily so drill can open it
-      sessionStorage.setItem('demo-htm', htm);
-      navigate('drill');
+    const btnDownload = document.createElement('button');
+    btnDownload.className = 'primary';
+    btnDownload.textContent = 'Download Sealed Disk (HTM)';
+    btnDownload.addEventListener('click', () => {
+      const { a, url } = createDownloadLink(htm, 'LASTDISK.HTM');
+      a.click();
+      URL.revokeObjectURL(url);
     });
+    actions.appendChild(btnDownload);
+
+    const btnDrill = document.createElement('button');
+    btnDrill.textContent = 'Go to Drill';
+    btnDrill.addEventListener('click', () => navigate('drill'));
     actions.appendChild(btnDrill);
 
     const btnDisk = document.createElement('button');
-    btnDisk.textContent = 'View as Disk';
+    btnDisk.textContent = 'View Disk Screen';
     btnDisk.addEventListener('click', () => navigate('disk'));
     actions.appendChild(btnDisk);
 
