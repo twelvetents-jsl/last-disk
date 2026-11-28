@@ -953,3 +953,77 @@ All cryptographic properties, security rules, and test coverage verified. Code i
 **STATUS: PRODUCTION READY** ✅
 
 ---
+---
+
+### Session sess_857eeae7: viewer/viewer.js re-audit (full rewrite)
+
+**Reviewed:** `viewer/viewer.js` (new full implementation) against `.kiro/steering/security.md`
+**Trigger:** PostFileSave hook on viewer/viewer.js
+
+#### Verified passes
+
+1. **WebCrypto only (Rule 1):** `crypto.subtle.importKey`, `crypto.subtle.deriveKey`, `crypto.subtle.decrypt`, `crypto.subtle.digest('SHA-256')` only. No third-party libs, no `Math.random()`. ✓
+
+2. **PBKDF2-HMAC-SHA256 (Primitive):** `decryptContainer()` uses `{ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }`. ✓
+
+3. **Iteration bounds [600k–10M] (Rule 8):** `if (iterations < 600_000 || iterations > 10_000_000)` checked **before** key derivation. ✓
+
+4. **AES-GCM 256-bit key, 96-bit IV, 128-bit tag (Primitive):** `{ name: 'AES-GCM', length: 256 }`, IV is `container.slice(off, off + 12)` (12 bytes = 96 bits). AES-GCM tag is 128 bits by default from WebCrypto. ✓
+
+5. **Header as AAD (Primitive — critical):** `container.slice(0, 38)` passed as `additionalData` to `crypto.subtle.decrypt`. Bytes 0–37 = magic(4)+version(1)+kdf(1)+iterations(4)+salt(16)+iv(12) = 38 bytes exactly. ✓
+
+6. **All-or-nothing decryption with generic error (Rule 2):** The outer `try/catch` in `decryptDisk()` catches all errors and calls `showError('Wrong passphrase or damaged disk.')`. No partial plaintext rendered. ✓
+
+7. **Passphrase cleared after use (Rule 4):** `passEl.value = ''` immediately after `decryptContainer` succeeds and after catch. ✓
+
+8. **Passphrase never logged (Rule 4):** No `console.log` of passphrase anywhere. ✓
+
+9. **SHA-256 verify before render (Spec):** `unpackArchive()` computes `sha256hex(data)` per entry and throws `Error('Hash mismatch: ...')` on mismatch before any file is added to the returned array. `renderFiles` is only called after all entries pass. ✓
+
+10. **No network (Rule 5):** No `fetch`, `XMLHttpRequest`, `import()`, or any network call. ✓
+
+11. **No localStorage / no IndexedDB (Rule 3):** Neither touched. ✓
+
+12. **Non-extractable key:** `crypto.subtle.importKey(..., false, ['deriveKey'])` and `crypto.subtle.deriveKey(..., false, ['decrypt'])`. Both `extractable: false`. ✓
+
+13. **XSS in file names/text (defence):** `esc()` function uses `div.textContent = s; return div.innerHTML` which is the standard safe pattern. Used for `f.name` and text content in `renderFiles()`. ✓
+
+14. **Blob URLs for images/PDFs (img-src blob:):** Consistent with CSP `img-src blob:` in viewer.html. ✓
+
+15. **Big-endian u32 parsing uses `>>> 0` unsigned coercion:** Both `iterations` and `mLen`/`ctLen` use `>>> 0` to ensure unsigned treatment of 32-bit values. ✓
+
+#### Finding: `unlocked-count` element not present in viewer.html
+
+`decryptDisk()` references `document.getElementById('unlocked-count')` but `viewer.html` has no element with that ID. The result is `countEl` is null and the count is silently dropped. **Non-security issue** — the count is a UX feature; its absence does not affect decryption or integrity. No sensitive data is leaked.
+
+**Action:** Add `<p id="unlocked-count"></p>` or `<strong id="unlocked-count"></strong>` to `viewer.html` inside `#unlocked-view`. Low priority; no security impact.
+
+#### Finding: `open-btn` element not present in viewer.html
+
+`document.getElementById('open-btn')` returns null. The existing `onclick="decryptDisk()"` on the button in viewer.html covers this. **Non-security issue.**
+
+#### Finding: `renderFiles(files)` called without `manifest` argument
+
+`renderFiles` signature is `renderFiles(files, manifest)` but it is called as `renderFiles(files)` without manifest. The manifest parameter is unused inside the function body, so this is a dead parameter — no functional or security impact.
+
+#### No security violations found in new viewer/viewer.js.
+
+**STATUS: PASS** ✓
+
+---
+### Session sess_857eeae7: viewer.js — follow-up save (dead parameter removal)
+
+**Change:** `renderFiles(files, manifest)` → `renderFiles(files)`. The `manifest` argument was never read in the function body and no call site passed it.
+
+**Rule-by-rule check (security.md):**
+- Rule 1 (WebCrypto only): unchanged; no new crypto. ✓
+- Rule 2 (all-or-nothing, generic error): unchanged; `unpackArchive` still throws on any hash mismatch before any file is rendered. ✓
+- Rule 3 (key lifecycle): unchanged; no storage APIs touched. ✓
+- Rule 4 (passphrase handling): unchanged; input cleared after use, never logged. ✓
+- Rule 5 (no network): unchanged. ✓
+- Rule 8 (iteration bounds 600k–10M before derivation): unchanged. ✓
+- Primitives (PBKDF2-SHA256, AES-GCM-256, 12-byte IV, 38-byte header as AAD, SHA-256 verify): unchanged. ✓
+
+**Verdict:** Cosmetic-only change, no security impact. **PASS** ✓
+
+*Note: a full security-reviewer agent pass is due for viewer/viewer.js at the end of the current task set (viewer.js, crypto.js and container.js all changed this session).*
