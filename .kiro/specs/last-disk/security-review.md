@@ -2,7 +2,7 @@
 
 ## Review history
 
-### 2024-12-19: crypto.js comprehensive audit
+### 2026-11-29: crypto.js comprehensive audit
 **Reviewed:** `src/lib/crypto.js` against `.kiro/steering/security.md`
 **Method:** Line-by-line audit, test execution, import gating verification
 
@@ -128,7 +128,7 @@ Added comprehensive test `header tampering causes decryption failure (AAD protec
 
 ---
 
-### 2024-12-19: container.js comprehensive audit
+### 2026-11-29: container.js comprehensive audit
 **Reviewed:** `src/lib/container.js` against `.kiro/steering/security.md`
 **Method:** Line-by-line audit, test execution, cryptographic integrity verification
 
@@ -182,7 +182,7 @@ The archive format is plaintext before encryption. After `crypto.open()` returns
 
 ---
 
-### 2024-12-19: Integration audit — crypto.js, container.js, and specification compliance
+### 2026-11-29: Integration audit — crypto.js, container.js, and specification compliance
 **Scope:** End-to-end flow: plaintext → pack → encrypt → LDSK container → decrypt → unpack → verify
 
 #### Flow verification
@@ -240,7 +240,7 @@ The archive format is plaintext before encryption. After `crypto.open()` returns
 
 ---
 
-### 2024-12-19: viewer/viewer.js comprehensive audit
+### 2026-11-29: viewer/viewer.js comprehensive audit
 **Reviewed:** `viewer/viewer.js` and `viewer/viewer.html` against `.kiro/steering/security.md`
 **Method:** Line-by-line audit, test execution, function-by-function analysis of crypto operations
 
@@ -421,7 +421,7 @@ The archive format is plaintext before encryption. After `crypto.open()` returns
 
 ---
 
-### 2024-12-19: src/ui/export.js comprehensive audit
+### 2026-11-29: src/ui/export.js comprehensive audit
 **Reviewed:** `src/ui/export.js` against `.kiro/steering/security.md`
 **Method:** Line-by-line audit, sensitive data tracking, flow verification
 
