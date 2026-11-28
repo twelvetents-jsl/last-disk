@@ -26,7 +26,7 @@ async function buildViewer() {
 
   // Replace placeholder with actual JS
   html = html.replace(
-    /<!-- Will be replaced with actual viewer\.js code during build.*?-->/s,
+    /<script>\s*\/\/ Will be replaced with actual viewer\.js code during build.*?<\/script>/s,
     `<script>\n${js}\n</script>`
   );
 

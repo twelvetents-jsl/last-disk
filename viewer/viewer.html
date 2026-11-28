@@ -26,7 +26,8 @@
 <body>
   <div class="container">
     <h1>LAST DISK Viewer</h1>
-    
+    <p id="label-title" style="font-size:1rem;color:#555;margin:.2rem 0 1rem;"></p>
+
     <div id="locked-view">
       <div class="info">
         This disk is sealed with a passphrase. Enter it to view the contents.
@@ -35,7 +36,7 @@
       <label for="passphrase">Passphrase:</label>
       <input type="password" id="passphrase" placeholder="Enter passphrase" autofocus>
       
-      <button onclick="decryptDisk()">Open Disk</button>
+      <button id="open-btn" onclick="decryptDisk()">Open Disk</button>
       
       <div id="error-message" class="error hidden"></div>
     </div>
@@ -44,14 +45,14 @@
       <div class="info">
         Disk opened successfully. The contents below have been verified with SHA-256.
       </div>
+      <strong id="unlocked-count" style="display:block;margin-bottom:1rem;" aria-live="polite"></strong>
       
       <h2>Contents</h2>
       <div id="file-list" class="file-list"></div>
-      
-      <button onclick="downloadFile()" style="margin-top: 20px;">Download All as ZIP</button>
     </div>
   </div>
 
+  <script type="application/json" id="label">{}</script>
   <script>
     // Will be replaced with actual viewer.js code during build
     // This is a placeholder that shows the structure

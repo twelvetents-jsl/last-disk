@@ -36,7 +36,7 @@ async function checkSize() {
 
   // Calculate size (JS embedded in HTML)
   const combined = htmlContent.replace(
-    /<!-- Will be replaced with actual viewer\.js code during build.*?-->/s,
+    /<script>\s*\/\/ Will be replaced with actual viewer\.js code during build.*?<\/script>/s,
     `<script>\n${jsContent}\n</script>`
   );
 

@@ -1,307 +1,228 @@
 /**
- * viewer.js - Self-opening disk viewer
- * 
- * Embedded in every LASTDISK.HTM export.
- * Decrypts LDSK container and displays contents.
- * No external dependencies, works offline.
- * ~24 KB unminified.
+ * viewer.js — LAST DISK self-opening viewer
+ *
+ * Embedded inline in every LASTDISK.HTM export.
+ * No external dependencies.  Works offline from file://.
+ * CSP: default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'
+ *
+ * Container location: <!-- LDSK:BASE64 --> comment in the HTML body,
+ * or <script type="application/octet-stream" id="ldsk">BASE64</script>.
+ * Label:              <script type="application/json" id="label">{}</script>
  */
 
-// Extract container from page (will be base64-encoded in HTML comment)
-function extractContainer() {
-  const html = document.documentElement.outerHTML;
-  const match = html.match(/<!--LDSK:([A-Za-z0-9+/=]+)-->/);
-  if (!match) {
-    showError('Container not found in this file.');
-    return null;
-  }
+// ── Initialise label ──────────────────────────────────────────────────────
+
+(function initLabel() {
   try {
-    const base64 = match[1];
-    const binaryString = atob(base64);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
+    const el = document.getElementById('label');
+    if (!el) return;
+    const lbl = JSON.parse(el.textContent || '{}');
+    const titleEl = document.getElementById('label-title');
+    if (titleEl && lbl.title) {
+      titleEl.textContent = lbl.title + (lbl.sealedDate ? ' — sealed ' + lbl.sealedDate : '');
     }
-    return bytes;
-  } catch (err) {
-    showError('Failed to decode container.');
-    return null;
-  }
+  } catch {}
+})();
+
+// ── Utilities ─────────────────────────────────────────────────────────────
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
 }
 
-/**
- * Decrypt disk with passphrase
- */
-async function decryptDisk() {
-  const passphraseInput = document.getElementById('passphrase');
-  const passphrase = passphraseInput.value;
-
-  if (!passphrase) {
-    showError('Please enter a passphrase.');
-    return;
-  }
-
-  document.getElementById('error-message').classList.add('hidden');
-
-  try {
-    // Extract container from HTML
-    const container = extractContainer();
-    if (!container) return;
-
-    // Decrypt
-    const archive = await decryptContainer(container, passphrase);
-    if (!archive) return;
-
-    // Parse and display
-    await displayArchive(archive);
-
-    // Clear passphrase input for security
-    passphraseInput.value = '';
-
-    // Show contents
-    document.getElementById('locked-view').classList.add('hidden');
-    document.getElementById('unlocked-view').classList.remove('hidden');
-  } catch (err) {
-    showError('Wrong passphrase or damaged disk.');
-  }
+function fmtBytes(n) {
+  if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+  return n + ' B';
 }
 
-/**
- * Decrypt LDSK container
- * 
- * @param {Uint8Array} container - LDSK v1 container
- * @param {string} passphrase - User passphrase
- * @returns {Promise<Uint8Array>} Decrypted archive
- * @throws {Error} If decryption fails
- */
+function showError(msg) {
+  const el = document.getElementById('error-message');
+  if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+}
+
+function hideError() {
+  const el = document.getElementById('error-message');
+  if (el) el.classList.add('hidden');
+}
+
+// ── Extract LDSK bytes from document ─────────────────────────────────────
+
+function extractContainer() {
+  // Try <script type="application/octet-stream" id="ldsk">
+  const ldskEl = document.getElementById('ldsk');
+  if (ldskEl) {
+    const b64 = ldskEl.textContent.trim();
+    if (b64) return b64Decode(b64);
+  }
+  // Try <!-- LDSK:BASE64 --> in source
+  const html = document.documentElement.outerHTML;
+  const m = html.match(/<!--\s*LDSK:([A-Za-z0-9+/=]+)\s*-->/);
+  if (m) return b64Decode(m[1]);
+  return null;
+}
+
+function b64Decode(b64) {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+// ── Decrypt ───────────────────────────────────────────────────────────────
+
 async function decryptContainer(container, passphrase) {
-  if (container.byteLength < 46) {
-    throw new Error('Container too short');
-  }
+  if (container.byteLength < 46) throw new Error('Container too short');
 
-  let offset = 0;
-
-  // Parse header
+  let off = 0;
   const magic = new TextDecoder().decode(container.slice(0, 4));
   if (magic !== 'LDSK') throw new Error('Invalid magic');
-  offset += 4;
+  off += 4;
 
-  const version = container[offset];
-  if (version !== 1) throw new Error(`Unsupported version: ${version}`);
-  offset += 1;
+  const version = container[off++];
+  if (version !== 1) throw new Error('Unsupported version');
 
-  const kdf = container[offset];
-  if (kdf !== 1) throw new Error(`Unsupported KDF: ${kdf}`);
-  offset += 1;
+  const kdf = container[off++];
+  if (kdf !== 1) throw new Error('Unsupported KDF');
 
-  // Parse iterations (big-endian u32)
-  const iterations =
-    (container[offset] << 24) |
-    (container[offset + 1] << 16) |
-    (container[offset + 2] << 8) |
-    container[offset + 3];
-  offset += 4;
+  const iterations = ((container[off] << 24) | (container[off+1] << 16) |
+                      (container[off+2] << 8) | container[off+3]) >>> 0;
+  off += 4;
 
-  // Check iterations (production: 600,000 - 10,000,000)
-  if (iterations < 600_000 || iterations > 10_000_000) {
-    throw new Error('Invalid iteration count (possible downgrade attack)');
-  }
+  if (iterations < 600_000 || iterations > 10_000_000)
+    throw new Error('Invalid iteration count');
 
-  // Extract salt (16 bytes)
-  const salt = container.slice(offset, offset + 16);
-  offset += 16;
+  const salt = container.slice(off, off + 16); off += 16;
+  const iv   = container.slice(off, off + 12); off += 12;
 
-  // Extract IV (12 bytes)
-  const iv = container.slice(offset, offset + 12);
-  offset += 12;
+  const ctLen = ((container[off] << 24) | (container[off+1] << 16) |
+                 (container[off+2] << 8) | container[off+3]) >>> 0;
+  off += 4;
 
-  // Parse ciphertext length (big-endian u32)
-  const ctLen =
-    (container[offset] << 24) |
-    (container[offset + 1] << 16) |
-    (container[offset + 2] << 8) |
-    container[offset + 3];
-  offset += 4;
+  const ciphertext = container.slice(off, off + ctLen);
+  const header     = container.slice(0, 38);
 
-  // Extract ciphertext
-  const ciphertext = container.slice(offset, offset + ctLen);
-
-  if (offset + ctLen !== container.byteLength) {
-    throw new Error('Container size mismatch');
-  }
-
-  // Build header for AAD
-  const header = container.slice(0, 38);
-
-  // Derive key
-  const passphraseKey = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(passphrase),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
+  const pKey = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(passphrase),
+    { name: 'PBKDF2' }, false, ['deriveKey']);
 
   const key = await crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      hash: 'SHA-256',
-      salt,
-      iterations,
-    },
-    passphraseKey,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['decrypt']
-  );
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    pKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 
-  // Decrypt
-  const plaintext = await crypto.subtle.decrypt(
-    {
-      name: 'AES-GCM',
-      iv,
-      additionalData: header,
-    },
-    key,
-    ciphertext
-  );
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: header }, key, ciphertext);
 
-  return new Uint8Array(plaintext);
+  return new Uint8Array(plain);
 }
 
-/**
- * Parse and display archive contents
- * 
- * @param {Uint8Array} archive - Decrypted archive
- */
-async function displayArchive(archive) {
-  if (archive.byteLength < 4) {
-    throw new Error('Archive too short');
-  }
+// ── Unpack archive ────────────────────────────────────────────────────────
 
-  let offset = 0;
+async function sha256hex(data) {
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
 
-  // Read manifest length
-  const len =
-    (archive[offset] << 24) |
-    (archive[offset + 1] << 16) |
-    (archive[offset + 2] << 8) |
-    archive[offset + 3];
-  offset += 4;
+async function unpackArchive(archive) {
+  if (archive.byteLength < 4) throw new Error('Archive too short');
+  let off = 0;
+  const mLen = ((archive[off]<<24)|(archive[off+1]<<16)|(archive[off+2]<<8)|archive[off+3])>>>0;
+  off += 4;
+  const manifestBytes = archive.slice(off, off + mLen); off += mLen;
+  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+  if (!Array.isArray(manifest)) throw new Error('Bad manifest');
 
-  if (offset + len > archive.byteLength) {
-    throw new Error('Manifest length exceeds archive');
-  }
-
-  // Parse manifest
-  const manifestBytes = archive.slice(offset, offset + len);
-  const manifestJson = new TextDecoder().decode(manifestBytes);
-  const manifest = JSON.parse(manifestJson);
-  offset += len;
-
-  if (!Array.isArray(manifest)) {
-    throw new Error('Manifest must be an array');
-  }
-
-  // Extract and verify files
-  const fileList = document.getElementById('file-list');
-  fileList.innerHTML = '';
-
-  const dataStart = offset;
-
+  const files = [];
   for (const entry of manifest) {
-    const fileStart = dataStart + entry.offset;
-    const fileEnd = fileStart + entry.size;
+    const start = off + entry.offset;
+    const data  = archive.slice(start, start + entry.size);
+    const hash  = await sha256hex(data);
+    if (hash !== entry.sha256) throw new Error(`Hash mismatch: ${entry.name}`);
+    files.push({ ...entry, data });
+  }
+  return { manifest, files };
+}
 
-    if (fileEnd > archive.byteLength) {
-      throw new Error(`File "${entry.name}" extends beyond archive`);
-    }
+// ── Render items ──────────────────────────────────────────────────────────
 
-    const fileData = archive.slice(fileStart, fileEnd);
+function renderFiles(files) {
+  const list = document.getElementById('file-list');
+  if (!list) return;
+  list.innerHTML = '';
 
-    // Verify SHA-256
-    const computedHash = await sha256(fileData);
-    if (computedHash !== entry.sha256) {
-      throw new Error(`SHA-256 mismatch for "${entry.name}"`);
-    }
-
-    // Display file entry
+  for (const f of files) {
     const item = document.createElement('div');
     item.className = 'file-item';
+    const type = f.type || 'binary';
+
+    let body = '';
+    if (type === 'image' || f.mimeType?.startsWith('image/')) {
+      const mime = f.mimeType || 'image/jpeg';
+      const blob = new Blob([f.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      body = `<img src="${url}" alt="${esc(f.name)}" style="max-width:100%;height:auto;border-radius:4px;margin-top:.4rem;">`;
+    } else if (type === 'pdf' || f.mimeType === 'application/pdf') {
+      const blob = new Blob([f.data], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      body = `<a href="${url}" download="${esc(f.name)}">⬇ Download PDF</a>`;
+    } else {
+      body = `<pre style="white-space:pre-wrap;font-size:.88rem;background:#f4f4f4;padding:.5rem;border-radius:4px;">${esc(new TextDecoder().decode(f.data))}</pre>`;
+    }
+
     item.innerHTML = `
-      <div class="file-name">${escapeHtml(entry.name)}</div>
-      <div class="file-size">${formatBytes(entry.size)} (SHA-256: ${entry.sha256.slice(0, 16)}...)</div>
+      <div class="file-name">${esc(f.name)}</div>
+      <div class="file-size">${fmtBytes(f.size)} · SHA-256: ${f.sha256.slice(0,16)}…</div>
+      ${body}
     `;
-    fileList.appendChild(item);
+    list.appendChild(item);
   }
 }
 
-/**
- * Compute SHA-256 hash
- * 
- * @param {Uint8Array} data - Input data
- * @returns {Promise<string>} Hex-encoded hash
- */
-async function sha256(data) {
-  const buffer = await crypto.subtle.digest('SHA-256', data);
-  const bytes = new Uint8Array(buffer);
-  let hex = '';
-  for (let i = 0; i < bytes.length; i++) {
-    hex += bytes[i].toString(16).padStart(2, '0');
+// ── Main decrypt handler ──────────────────────────────────────────────────
+
+async function decryptDisk() {
+  hideError();
+  const passEl = document.getElementById('passphrase');
+  const passphrase = passEl ? passEl.value : '';
+  if (!passphrase) { showError('Enter a passphrase.'); return; }
+
+  const btn = document.querySelector('#locked-view button');
+  if (btn) { btn.disabled = true; btn.textContent = 'Opening…'; }
+
+  try {
+    const container = extractContainer();
+    if (!container) throw new Error('Container not found in this file.');
+
+    const archive = await decryptContainer(container, passphrase);
+    const { files } = await unpackArchive(archive);
+
+    if (passEl) passEl.value = '';
+
+    // Show contents
+    const unlockedDiv = document.getElementById('unlocked-view');
+    const lockedDiv   = document.getElementById('locked-view');
+    const countEl     = document.getElementById('unlocked-count');
+    if (countEl) countEl.textContent = `${files.length} of ${files.length} items opened`;
+    renderFiles(files);
+    if (lockedDiv)   lockedDiv.classList.add('hidden');
+    if (unlockedDiv) unlockedDiv.classList.remove('hidden');
+  } catch {
+    showError('Wrong passphrase or damaged disk.');
+    if (passEl) passEl.value = '';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Open Disk'; }
   }
-  return hex;
 }
 
-/**
- * Format bytes as human-readable size
- * 
- * @param {number} bytes - Byte count
- * @returns {string} Formatted size
- */
-function formatBytes(bytes) {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return Math.round((bytes / Math.pow(k, i)) * 10) / 10 + ' ' + sizes[i];
-}
+// ── Event wiring ──────────────────────────────────────────────────────────
 
-/**
- * Escape HTML special characters
- * 
- * @param {string} text - Text to escape
- * @returns {string} Escaped text
- */
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-/**
- * Show error message
- * 
- * @param {string} message - Error message
- */
-function showError(message) {
-  const errorEl = document.getElementById('error-message');
-  errorEl.textContent = message;
-  errorEl.classList.remove('hidden');
-}
-
-/**
- * Placeholder for download function
- */
-function downloadFile() {
-  alert('Download functionality would be implemented here.');
-}
-
-// Set up event listeners
 document.addEventListener('DOMContentLoaded', () => {
-  const passphraseInput = document.getElementById('passphrase');
-  if (passphraseInput) {
-    passphraseInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') decryptDisk();
-    });
-  }
+  const p = document.getElementById('passphrase');
+  if (p) p.addEventListener('keydown', e => { if (e.key === 'Enter') decryptDisk(); });
+
+  // Wire open button
+  const btn = document.getElementById('open-btn');
+  if (btn) btn.addEventListener('click', decryptDisk);
 });
