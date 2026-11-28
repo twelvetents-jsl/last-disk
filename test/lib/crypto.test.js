@@ -203,4 +203,51 @@ test('crypto', async (t) => {
     const decrypted = await openWith(container, passphrase);
     assert.deepStrictEqual(decrypted, plaintext);
   });
+
+  await t.test('header tampering causes decryption failure (AAD protection)', async () => {
+    const plaintext = new TextEncoder().encode('sensitive data');
+    const passphrase = 'test';
+
+    const container = await sealLowIter(plaintext, passphrase);
+
+    // Test tampering with magic (offset 0-3)
+    const tampered1 = container.slice();
+    tampered1[0] ^= 0xFF;
+    await assert.rejects(
+      () => openWith(tampered1, passphrase),
+      OpenError,
+      'Tampering with magic should fail'
+    );
+
+    // Test tampering with version (offset 4)
+    const tampered2 = container.slice();
+    tampered2[4] ^= 0xFF;
+    await assert.rejects(
+      () => openWith(tampered2, passphrase),
+      OpenError,
+      'Tampering with version should fail'
+    );
+
+    // Test tampering with salt (offset 6-21)
+    const tampered3 = container.slice();
+    tampered3[12] ^= 0xFF;
+    await assert.rejects(
+      () => openWith(tampered3, passphrase),
+      OpenError,
+      'Tampering with salt should fail'
+    );
+
+    // Test tampering with IV (offset 22-33)
+    const tampered4 = container.slice();
+    tampered4[28] ^= 0xFF;
+    await assert.rejects(
+      () => openWith(tampered4, passphrase),
+      OpenError,
+      'Tampering with IV should fail'
+    );
+
+    // Verify original can still be opened
+    const decrypted = await openWith(container, passphrase);
+    assert.deepStrictEqual(decrypted, plaintext, 'Original container should still open');
+  });
 });
