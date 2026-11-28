@@ -11,18 +11,17 @@
  *   ]
  */
 
-import { createHash } from 'crypto';
-
 /**
- * Compute SHA-256 hash of data
+ * Compute SHA-256 hash of data using WebCrypto
  * 
  * @param {Uint8Array} data - Input data
- * @returns {string} Hex-encoded SHA-256 hash
+ * @returns {Promise<string>} Hex-encoded SHA-256 hash
  */
-export function sha256(data) {
-  const hash = createHash('sha256');
-  hash.update(data);
-  return hash.digest('hex');
+export async function sha256(data) {
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  // Convert to hex string
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -32,9 +31,9 @@ export function sha256(data) {
  *   u32 manifestLength | manifest JSON | file data concatenated
  * 
  * @param {Array<Object>} files - Array of {name, type, data} where data is Uint8Array
- * @returns {Uint8Array} Packed archive
+ * @returns {Promise<Uint8Array>} Packed archive
  */
-export function pack(files) {
+export async function pack(files) {
   // Build manifest
   const manifest = [];
   let offset = 0;
@@ -49,7 +48,7 @@ export function pack(files) {
       type: file.type || 'binary',
       size: dataBytes.byteLength,
       offset,
-      sha256: sha256(dataBytes),
+      sha256: await sha256(dataBytes),
     });
 
     offset += dataBytes.byteLength;
@@ -95,10 +94,10 @@ export function pack(files) {
  * Unpack an archive and verify SHA-256 hashes
  * 
  * @param {Uint8Array} archive - Packed archive
- * @returns {Object} {manifest, files} where files is {name, type, data, sha256}
+ * @returns {Promise<Object>} {manifest, files} where files is {name, type, data, sha256}
  * @throws {Error} If archive format is invalid or SHA-256 mismatch
  */
-export function unpack(archive) {
+export async function unpack(archive) {
   if (archive.byteLength < 4) {
     throw new Error('Archive too short');
   }
@@ -153,7 +152,7 @@ export function unpack(archive) {
     const fileData = archive.slice(fileStart, fileEnd);
 
     // Verify SHA-256
-    const computedHash = sha256(fileData);
+    const computedHash = await sha256(fileData);
     if (computedHash !== entry.sha256) {
       throw new Error(`SHA-256 mismatch for "${entry.name}": expected ${entry.sha256}, got ${computedHash}`);
     }
@@ -173,11 +172,11 @@ export function unpack(archive) {
  * Verify archive integrity without unpacking
  * 
  * @param {Uint8Array} archive - Packed archive
- * @returns {boolean} True if archive is valid
+ * @returns {Promise<boolean>} True if archive is valid
  */
-export function verify(archive) {
+export async function verify(archive) {
   try {
-    unpack(archive);
+    await unpack(archive);
     return true;
   } catch (err) {
     return false;

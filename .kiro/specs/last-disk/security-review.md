@@ -117,6 +117,17 @@ Added comprehensive test `header tampering causes decryption failure (AAD protec
 
 ---
 
+### 2026-11-29: container.js sha256 conversion to WebCrypto
+**Status:** Pending security reviewer pass
+**Changes:** 
+- Replaced `import { createHash } from 'crypto'` with WebCrypto `crypto.subtle.digest('SHA-256', data)`
+- Functions `sha256()`, `pack()`, `unpack()`, and `verify()` now async
+- All browser-safe, no Node built-ins in src/lib/
+
+**Reviewer action required:** Full audit against security.md after implementation complete.
+
+---
+
 ### 2024-12-19: container.js comprehensive audit
 **Reviewed:** `src/lib/container.js` against `.kiro/steering/security.md`
 **Method:** Line-by-line audit, test execution, cryptographic integrity verification

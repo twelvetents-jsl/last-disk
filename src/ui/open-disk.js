@@ -55,7 +55,7 @@ export async function openDiskFile(fileBytes, passphrase) {
     throw new Error(GENERIC_ERROR);
   }
   try {
-    return unpack(archive);
+    return await unpack(archive);
   } catch {
     throw new Error(GENERIC_ERROR);
   }

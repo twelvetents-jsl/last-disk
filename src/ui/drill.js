@@ -179,7 +179,7 @@ export async function mountDrill(container) {
 
       let unpacked;
       try {
-        unpacked = unpack(archive);
+        unpacked = await unpack(archive);
       } catch (err) {
         throw new Error(GENERIC_ERROR);
       }

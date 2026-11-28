@@ -44,7 +44,7 @@ test('viewer', async (t) => {
       { name: 'DATA.BIN', type: 'binary', data: new Uint8Array([1, 2, 3, 4, 5]) },
     ];
 
-    const archive = pack(files);
+    const archive = await pack(files);
     const passphrase = 'test-passphrase';
 
     // Seal it with low iterations for testing

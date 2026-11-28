@@ -26,7 +26,7 @@ export async function exportDisk(params) {
     data: it.data instanceof Uint8Array ? it.data : new TextEncoder().encode(it.data),
   }));
 
-  const archive = pack(files);
+  const archive = await pack(files);
   const container = await seal(archive, passphrase);
 
   // Base64 without btoa spread limits (chunked)

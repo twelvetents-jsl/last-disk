@@ -31,7 +31,7 @@ async function generateDemoDisk() {
   }));
 
   // Pack and seal
-  const archive = pack(files);
+  const archive = await pack(files);
   const container = await seal(archive, DEMO_PASSPHRASE);
 
   // Create base64 container for viewer

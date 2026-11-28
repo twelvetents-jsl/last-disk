@@ -42,7 +42,7 @@ test('L12: Clean-room opener agreement', async (t) => {
       { name: 'test2.txt', type: 'text/plain', data: new TextEncoder().encode('Goodbye world') },
     ];
 
-    const archive = pack(items);
+    const archive = await pack(items);
     const passphrase = 'test-passphrase-12345';
     const ldskBytes = await seal(archive, passphrase);
 
@@ -68,7 +68,7 @@ test('L12: Clean-room opener agreement', async (t) => {
 
       // Compare with app's unpack
       const appPlain = await open(ldskBytes, passphrase);
-      const appResult = unpack(appPlain);
+      const appResult = await unpack(appPlain);
 
       // Manifests should match
       assert.deepEqual(result.manifest.map(m => m.name), appResult.manifest.map(a => a.name));
@@ -83,7 +83,7 @@ test('L12: Clean-room opener agreement', async (t) => {
       { name: 'secret.txt', type: 'text/plain', data: new TextEncoder().encode('Secret') },
     ];
 
-    const archive = pack(items);
+    const archive = await pack(items);
     const passphrase = 'correct-passphrase';
     const ldskBytes = await seal(archive, passphrase);
 
@@ -105,7 +105,7 @@ test('L12: Clean-room opener agreement', async (t) => {
       { name: 'test.txt', type: 'text/plain', data: new TextEncoder().encode('Test') },
     ];
 
-    const archive = pack(items);
+    const archive = await pack(items);
     const ldskBytes = await seal(archive, 'passphrase');
 
     // Truncate the data
@@ -135,7 +135,7 @@ test('L12: Clean-room opener agreement', async (t) => {
       { name: 'file2.txt', type: 'text/plain', data: new TextEncoder().encode('File 2') },
     ];
 
-    const archive = pack(items);
+    const archive = await pack(items);
     
     // Corrupt the archive by flipping a byte in the middle
     if (archive.length > 50) {
