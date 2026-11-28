@@ -167,10 +167,28 @@ Fallback patterns tried:
 
 ---
 
+## 11. Test Iterations vs Production Bounds
+
+**Gap:** Rule 8 in steering specifies that production decode "accepts only `600,000 ≤ iterations ≤ 10,000,000`", which rejects downgrade headers. Low iterations exist "only in `test/support/lowiter.js`".
+
+**Ambiguity:** The L12 property test (clean-room agreement) seals disks with `LDSK_TEST_ITER=1000` for speed, but the clean-room opener enforces production bounds, causing the test to fail with "Iteration count 1000 out of bounds [600000, 10000000]".
+
+**Question:** Should the clean-room opener accept low iterations when testing, or should tests use the production iteration count (600,000+)?
+
+**Current decision in opener:** Clean-room opener enforces production bounds strictly (600k–10M). This means:
+- Tests must seal with high iterations, or
+- A test-mode flag must be provided to the opener, or
+- The test infrastructure must use the test-only module correctly
+
+**Recommendation:** Clarify test iteration strategy in security.md. If low iterations are required for speed, specify how test infrastructure should handle them (e.g., environment variable to relax bounds, or dedicated test opener mode).
+
+---
+
 ## Recommendations for Specification Improvement
 
-1. **Define HTM embedding format:** Specify exact HTML structure or data format for the base64 container.
+1. **Define HTM embedding format:** ✅ FIXED — now specifies regex pattern `/<!--\s*LDSK:data:application\/octet-stream;base64,([A-Za-z0-9+\/=]+)\s*-->\s*<\/body>/` to match HTML comment near closing body tag.
 2. **FAT12 details:** If image extraction is in scope, include full FAT12 layout (cluster numbering, directory entry format).
 3. **Archive layout:** Confirm whether offsets are computed or stored, and define the exact manifest schema.
 4. **Encoding:** Explicitly state UTF-8 for passphrase and manifest JSON.
 5. **Tag handling:** Clarify that AES-GCM authentication tag is included in the ciphertext buffer.
+6. **Test iteration bounds:** Clarify whether production iteration bounds apply to test infrastructure, or if tests should use a relaxed mode.

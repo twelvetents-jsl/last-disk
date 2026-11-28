@@ -30,6 +30,20 @@ function readU32BE(buf, offset) {
 }
 
 /**
+ * Read u32 little-endian from buffer at offset
+ */
+function readU32LE(buf, offset) {
+  return buf[offset] | (buf[offset + 1] << 8) | (buf[offset + 2] << 16) | (buf[offset + 3] << 24);
+}
+
+/**
+ * Read u16 little-endian from buffer at offset
+ */
+function readU16LE(buf, offset) {
+  return buf[offset] | (buf[offset + 1] << 8);
+}
+
+/**
  * Read u8 from buffer at offset
  */
 function readU8(buf, offset) {
@@ -70,9 +84,9 @@ function extractHTMFromImage(imgBuffer) {
 
     // Look for LASTDISK.HTM
     if (fullName.toUpperCase() === 'LASTDISK.HTM') {
-      // Read file size (u32 at offset 28), starting cluster (u16 at offset 26)
-      const fileSize = readU32BE(entry, 28);
-      const startCluster = (entry[26] | (entry[27] << 8)); // little-endian u16
+      // Read file size (u32 little-endian at offset 28), starting cluster (u16 little-endian at offset 26)
+      const fileSize = readU32LE(entry, 28);
+      const startCluster = readU16LE(entry, 26);
       
       htmEntry = { fileSize, startCluster };
       break;
@@ -96,22 +110,22 @@ function extractHTMFromImage(imgBuffer) {
 
 /**
  * Extract base64 container from HTM file
- * HTM contains embedded base64 in a data URL or inline
+ * HTM contains embedded base64 in an HTML comment immediately before </body>
  */
 function extractContainerFromHTM(htmBuffer) {
   const htmText = htmBuffer.toString('utf-8');
   
-  // Look for base64 data in the HTML
-  // Pattern: data:application/octet-stream;base64,<base64data>
-  const match = htmText.match(/data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)/);
+  // Look for base64 data in an HTML comment near the closing </body> tag
+  // Pattern: <!-- LDSK:data:application/octet-stream;base64,<base64data> --> </body>
+  const match = htmText.match(/<!--\s*LDSK:data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)\s*-->\s*<\/body>/i);
   if (match && match[1]) {
     return Buffer.from(match[1], 'base64');
   }
 
-  // Alternative: look for plain base64 in a script tag or data attribute
-  const base64Match = htmText.match(/(?:data-container|container)["\s]*=\s*["']([A-Za-z0-9+/=]+)["']/);
-  if (base64Match && base64Match[1]) {
-    return Buffer.from(base64Match[1], 'base64');
+  // Alternative: look for plain base64 in a script tag with id="ldsk"
+  const scriptMatch = htmText.match(/<script[^>]*id=["\']?ldsk["\']?[^>]*>([A-Za-z0-9+/=]+)<\/script>/i);
+  if (scriptMatch && scriptMatch[1]) {
+    return Buffer.from(scriptMatch[1], 'base64');
   }
 
   throw new Error('No base64 container found in HTM file');

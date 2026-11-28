@@ -12,6 +12,7 @@ inclusion: always
 
 ## Disk geometry (single source of truth: `src/lib/geometry.js`)
 - Disk 1,474,560 bytes = 2,880 sectors × 512. FAT12 layout: 1 boot sector, 2 FATs × 9 sectors, 14 root-directory sectors (224 entries), then a data area of 2,847 sectors (1,457,664 bytes) with 1 sector per cluster.
+- FAT12 directory entries follow the standard: filename (8 bytes), extension (3 bytes), attributes (1 byte), reserved (1 byte), creation timestamp (4 bytes), creation date (2 bytes), last access date (2 bytes), high word of cluster (2 bytes, unused in FAT12), write timestamp (2 bytes), write date (2 bytes), **first cluster (u16 little-endian at offset 26)**, and **file size (u32 little-endian at offset 28)**.
 - `LASTDISK.IMG` holds two files: `LASTDISK.HTM` (viewer + base64 container) and `README.TXT` (≤ 512 bytes, plain instructions).
 - Budget for user content: `floor((dataArea − readmeClusterBytes − viewerBytes − htmlWrapperBytes) × 3 / 4) − containerOverhead`. It is computed, never hard-coded, and shown in the capacity meter as a breakdown.
 

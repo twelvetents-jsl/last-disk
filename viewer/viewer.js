@@ -57,9 +57,9 @@ function extractContainer() {
     const b64 = ldskEl.textContent.trim();
     if (b64) return b64Decode(b64);
   }
-  // Try <!-- LDSK:BASE64 --> in source
+  // Try <!-- LDSK:data:application/octet-stream;base64,BASE64 --> immediately before </body>
   const html = document.documentElement.outerHTML;
-  const m = html.match(/<!--\s*LDSK:([A-Za-z0-9+/=]+)\s*-->/);
+  const m = html.match(/<!--\s*LDSK:data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)\s*-->\s*<\/body>/i);
   if (m) return b64Decode(m[1]);
   return null;
 }

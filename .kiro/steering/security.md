@@ -29,5 +29,13 @@ magic "LDSK" (4) | version u8 = 1 | kdf u8 = 1 (PBKDF2-SHA256) | iterations u32 
 ```
 The plaintext is a packed archive: `u32 manifestLength | manifest JSON (UTF-8) | file bytes concatenated`. The manifest lists `{name, type, size, offset, sha256}` for each item. After decryption, the viewer verifies each SHA-256 and refuses mismatches.
 
+## HTM embedding
+The base64-encoded LDSK container is embedded in the HTM export as a data URL in an HTML comment immediately before the closing `</body>` tag:
+```html
+<!-- LDSK:data:application/octet-stream;base64,<base64-encoded container> -->
+</body>
+```
+Decoders extract the container by searching from the end of the document backwards, using the regex pattern: `/<!--\s*LDSK:data:application\/octet-stream;base64,([A-Za-z0-9+\/=]+)\s*-->\s*<\/body>/`. This pattern matches the HTML comment in context with the closing body tag to avoid false matches with placeholder text in the template.
+
 ## Review
 The `security-reviewer` agent audits `src/lib/crypto.js`, `src/lib/container.js` and `viewer/viewer.js` against this file after every change to them, and writes findings to `.kiro/specs/last-disk/security-review.md`.
