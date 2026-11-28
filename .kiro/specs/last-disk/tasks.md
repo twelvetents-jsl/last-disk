@@ -6,7 +6,7 @@ Security first, then the filesystem, then the floppy. A task closes with its pro
 - [x] 2. `geometry.js` with the budget breakdown. Property L9 (budget part). _Req 1.1_
 - [x] 3. `crypto.js`: deriveKey, seal, open, OpenError, header as AAD, and the iteration assertion. Properties L1–L4. → security review. _Req 4.2, 4.4_
 - [x] 4. `container.js`: pack/unpack with the manifest and sha256, plus LDSK header encode/decode. Property L5. → security review. _Req 6.2, 6.3_
-- [ ] 5. `fat12.js`: format, writeFiles, readFiles, to83. Properties L6, L7, L8. Add an example test that the boot sector carries the 0x55AA signature and the BPB fields for 1.44 MB. _Req 5.2_
+- [x] 5. `fat12.js`: format, writeFiles, readFiles, to83. Properties L6, L7, L8. Add an example test that the boot sector carries the 0x55AA signature and the BPB fields for 1.44 MB. _Req 5.2_
 - [ ] 6. `fit.js` (L10), `checklist.js` and `strength.js`, with example tests. _Req 2, 3.2, 4.1_
 - [ ] 7. Viewer: `viewer/viewer.html` + `viewer.js`, `scripts/build-viewer.mjs` and `scripts/check-viewer-size.mjs` (≤ 24 KB). Add a Node test that runs the viewer's decrypt path on a sealed sample. _Req 6.1–6.4_
 - [ ] 8. Export (`src/ui/export.js`): LASTDISK.HTM, LASTDISK.IMG, README.TXT, the copy-places list and the label export date. Property L9, full export. → security review. _Req 5.1–5.3_
