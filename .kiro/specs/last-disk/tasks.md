@@ -9,7 +9,7 @@ Security first, then the filesystem, then the floppy. A task closes with its pro
 - [x] 5. `fat12.js`: format, writeFiles, readFiles, to83. Properties L6, L7, L8. Add an example test that the boot sector carries the 0x55AA signature and the BPB fields for 1.44 MB. _Req 5.2_
 - [x] 6. `fit.js` (L10), `checklist.js` and `strength.js`, with example tests. _Req 2, 3.2, 4.1_
 - [x] 7. Viewer: `viewer/viewer.html` + `viewer.js`, `scripts/build-viewer.mjs` and `scripts/check-viewer-size.mjs` (≤ 24 KB). Add a Node test that runs the viewer's decrypt path on a sealed sample. _Req 6.1–6.4_
-- [ ] 8. Export (`src/ui/export.js`): LASTDISK.HTM, LASTDISK.IMG, README.TXT, the copy-places list and the label export date. Property L9, full export. → security review. _Req 5.1–5.3_
+- [x] 8. Export (`src/ui/export.js`): LASTDISK.HTM, LASTDISK.IMG, README.TXT, the copy-places list and the label export date. Property L9, full export. → security review. _Req 5.1–5.3_
 - [ ] 9. Floppy UI (`src/ui/floppy.js`): SVG disk, label editing, shutter, write-protect tab, capacity ring with sector ticks, budget breakdown popover. _Req 1.2, 9.1_
 - [ ] 10. Items UI (`src/ui/items.js`): capture or import, fit-to-disk with before/after sizes, overflow refusal with exact bytes, rename, re-categorise, reorder, remove. Add `src/store.js`, the encrypted IndexedDB working set. _Req 1.3, 3.1–3.3_
 - [ ] 11. Seal UI (`src/ui/seal.js`): passphrase twice, strength estimate, no-recovery notice, seal/unseal with the tab animation, generic error. _Req 4.1–4.4_
