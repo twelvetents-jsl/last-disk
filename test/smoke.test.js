@@ -56,4 +56,37 @@ test('Scaffold', async (t) => {
     const checkPath = path.join(root, 'scripts', 'check-test-only.mjs');
     assert.ok(fs.existsSync(checkPath), 'scripts/check-test-only.mjs should exist');
   });
+
+  await t.test('no absolute src or href paths in HTML files', () => {
+    // Finds every .html file at root or inside src/, viewer/, tools/
+    const htmlFiles = [];
+    function walk(dir) {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir)) {
+        if (entry === 'node_modules' || entry.startsWith('.')) continue;
+        const full = path.join(dir, entry);
+        if (fs.statSync(full).isDirectory()) walk(full);
+        else if (entry.endsWith('.html') || entry.endsWith('.htm')) htmlFiles.push(full);
+      }
+    }
+    walk(root);
+
+    // Also check the root index.html explicitly
+    const rootIndex = path.join(root, 'index.html');
+    if (!htmlFiles.includes(rootIndex) && fs.existsSync(rootIndex)) {
+      htmlFiles.push(rootIndex);
+    }
+
+    const violations = [];
+    // Match src="/" or href="/" — absolute paths
+    const absRe = /(?:src|href)\s*=\s*["']\/[^"']/g;
+    for (const f of htmlFiles) {
+      const content = fs.readFileSync(f, 'utf-8');
+      const matches = [...content.matchAll(absRe)];
+      for (const m of matches) {
+        violations.push(`${path.relative(root, f)}: ${m[0]}`);
+      }
+    }
+    assert.deepStrictEqual(violations, [], `Absolute src/href found:\n${violations.join('\n')}`);
+  });
 });
