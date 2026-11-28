@@ -1,0 +1,32 @@
+{
+  "name": "security-reviewer",
+  "description": "Read-only security auditor. Reviews crypto, container and viewer code against .kiro/steering/security.md and writes findings to .kiro/specs/last-disk/security-review.md. Never edits source.",
+  "prompt": "Audit src/lib/crypto.js, src/lib/container.js, src/lib/fat12.js and viewer/viewer.js against .kiro/steering/security.md. Check: PBKDF2-HMAC-SHA256 600,000 iterations in production and header bounds [600,000, 10,000,000] on open; test-only low iterations confined to test/support/lowiter.js; fresh 16-byte salt and 12-byte IV per seal from crypto.getRandomValues; header used as AES-GCM additional data; all-or-nothing decryption with one generic error; sha256 verification before rendering; no plaintext in localStorage; no network access; viewer CSP. Run `npm test` and the properties L1-L5. Append findings to .kiro/specs/last-disk/security-review.md as: id, file:line, rule violated, severity (high/medium/low), WHEN/THEN fix. If nothing is wrong, append a dated 'no findings' entry listing what you checked.",
+  "mcpServers": {},
+  "tools": [
+    "read",
+    "grep",
+    "glob",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "read",
+    "grep",
+    "glob",
+    "shell"
+  ],
+  "toolsSettings": {
+    "write": {
+      "allowedPaths": [
+        ".kiro/specs/last-disk/security-review.md"
+      ]
+    }
+  },
+  "resources": [
+    "file://.kiro/steering/security.md",
+    "file://.kiro/specs/last-disk/design.md"
+  ],
+  "includeMcpJson": false,
+  "model": null
+}

@@ -1,0 +1,18 @@
+{
+  "name": "last-disk",
+  "version": "1.0.0",
+  "description": "LAST DISK: emergency documents on a 1.44 MB floppy, encrypted and openable in any browser",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node scripts/gate.mjs test",
+    "serve": "node scripts/gate.mjs serve",
+    "build:viewer": "node scripts/gate.mjs build:viewer",
+    "check": "node scripts/gate.mjs check"
+  },
+  "devDependencies": {
+    "fast-check": "^3.13.0"
+  }
+}

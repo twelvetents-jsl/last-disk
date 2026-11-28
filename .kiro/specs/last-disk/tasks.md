@@ -2,7 +2,7 @@
 
 Security first, then the filesystem, then the floppy. A task closes with its properties passing (`npm test`, which runs `node scripts/gate.mjs test`), its box ticked and its own commit `task N: <title>`. After tasks 3, 4 and 8, the `security-reviewer` subagent audits and its findings are fixed before moving on. Every hook run is appended to `.kiro/gate-log.txt` by `scripts/gate.mjs`.
 
-- [ ] 1. Scaffold: `package.json` (`type: module`, scripts `test` → `node scripts/gate.mjs test`, `serve`, `build:viewer`, `check`; devDependency fast-check), `index.html` routes, `styles/app.css` tokens, smoke test. `scripts/gate.mjs <name> [-- <command…>]` is the cross-platform hook and test runner. It logs one line per run to `.kiro/gate-log.txt`. Add `scripts/check-test-only.mjs`. _Req 9.3_
+- [x] 1. Scaffold: `package.json` (`type: module`, scripts `test` → `node scripts/gate.mjs test`, `serve`, `build:viewer`, `check`; devDependency fast-check), `index.html` routes, `styles/app.css` tokens, smoke test. `scripts/gate.mjs <name> [-- <command…>]` is the cross-platform hook and test runner. It logs one line per run to `.kiro/gate-log.txt`. Add `scripts/check-test-only.mjs`. _Req 9.3_
 - [ ] 2. `geometry.js` with the budget breakdown. Property L9 (budget part). _Req 1.1_
 - [ ] 3. `crypto.js`: deriveKey, seal, open, OpenError, header as AAD, and the iteration assertion. Properties L1–L4. → security review. _Req 4.2, 4.4_
 - [ ] 4. `container.js`: pack/unpack with the manifest and sha256, plus LDSK header encode/decode. Property L5. → security review. _Req 6.2, 6.3_
