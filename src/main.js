@@ -1,111 +1,153 @@
 /**
- * LAST DISK - Main entry point and routing
+ * src/main.js — LAST DISK boot and routing
+ *
+ * Hash routes: #disk  #checklist  #seal  #export  #drill  #open
+ * Query param: ?demo=1 loads the sample disk.
  */
 
-const app = document.getElementById('app');
+import { mountFloppy } from './ui/floppy.js';
+import { mountItems } from './ui/items.js';
+import { mountSeal } from './ui/seal.js';
+import { mountExport } from './ui/export.js';
+import { mountDrill } from './ui/drill.js';
+import { mountChecklist } from './ui/checklist-ui.js';
+import { mountOpenDisk } from './ui/open-disk.js';
+import { mountDemo } from './ui/demo.js';
+import { getState, subscribe } from './store.js';
 
-// Route definitions
-const routes = {
-  disk: { title: 'Floppy', view: 'disk' },
-  checklist: { title: 'Checklist', view: 'checklist' },
-  seal: { title: 'Seal', view: 'seal' },
-  export: { title: 'Export', view: 'export' },
-  drill: { title: 'Drill', view: 'drill' },
+// Check if we're in a browser environment before accessing DOM
+const isBrowser = typeof document !== 'undefined';
+const app = isBrowser ? document.getElementById('app') : null;
+
+const NAV = [
+  { id: 'disk',      label: 'Disk' },
+  { id: 'checklist', label: 'Checklist' },
+  { id: 'seal',      label: 'Seal' },
+  { id: 'export',    label: 'Export' },
+  { id: 'drill',     label: 'Drill' },
+  { id: 'open',      label: 'Open a Disk' },
+];
+
+let _currentRoute = '';
+
+/** Build the chrome once and return references */
+function buildChrome() {
+  app.innerHTML = '';
+
+  const header = document.createElement('header');
+  header.className = 'app-header';
+  header.innerHTML = `
+    <div class="app-header__brand" aria-label="LAST DISK home" tabindex="0" role="link">
+      <span class="app-header__logo" aria-hidden="true">🖬</span>
+      <span>LAST DISK</span>
+    </div>
+    <nav aria-label="Main navigation">
+      <ul class="app-nav" role="list">
+        ${NAV.map(r => `<li><a href="#${r.id}" class="app-nav__link" data-route="${r.id}">${r.label}</a></li>`).join('')}
+      </ul>
+    </nav>`;
+  app.appendChild(header);
+
+  header.querySelector('.app-header__brand').addEventListener('click', () => navigate('disk'));
+  header.querySelector('.app-header__brand').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('disk'); }
+  });
+
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  main.setAttribute('tabindex', '-1');
+  app.appendChild(main);
+
+  const footer = document.createElement('footer');
+  footer.className = 'app-footer';
+  footer.innerHTML = `<p>No network required · No accounts · No recovery if passphrase is lost</p>`;
+  app.appendChild(footer);
+
+  return { header, main };
+}
+
+let _chrome = null;
+
+function getChrome() {
+  if (!_chrome) _chrome = buildChrome();
+  return _chrome;
+}
+
+/** Mark current nav link */
+function markNav(route) {
+  document.querySelectorAll('.app-nav__link').forEach(a => {
+    const isCurrent = a.dataset.route === route;
+    a.setAttribute('aria-current', isCurrent ? 'page' : 'false');
+    a.classList.toggle('app-nav__link--active', isCurrent);
+  });
+}
+
+const MOUNTERS = {
+  disk:      mountFloppy,
+  checklist: mountChecklist,
+  seal:      mountSeal,
+  export:    mountExport,
+  drill:     mountDrill,
+  open:      mountOpenDisk,
 };
 
-/**
- * Navigate to a route
- * @param {string} route - Route name (disk, checklist, seal, export, drill)
- */
-function navigate(route) {
-  if (!routes[route]) {
-    console.error(`Unknown route: ${route}`);
-    return;
+export function navigate(route) {
+  if (!MOUNTERS[route]) route = 'disk';
+  if (window.location.hash !== `#${route}`) {
+    history.pushState(null, '', `#${route}`);
   }
-
-  window.location.hash = `#${route}`;
   render(route);
 }
 
-/**
- * Render the current route
- * @param {string} route - Route name
- */
 function render(route) {
-  const routeConfig = routes[route];
-  if (!routeConfig) {
-    console.error(`Unknown route: ${route}`);
-    return;
-  }
-
-  // Clear previous content
-  app.innerHTML = '';
-
-  // Create header
-  const header = document.createElement('header');
-  header.className = 'section';
-  header.innerHTML = `
-    <h1>LAST DISK</h1>
-    <nav role="navigation">
-      ${Object.entries(routes)
-        .map(
-          ([key, config]) =>
-            `<button onclick="navigate('${key}')" ${key === route ? 'disabled' : ''}>${config.title}</button>`
-        )
-        .join('')}
-    </nav>
-  `;
-  app.appendChild(header);
-
-  // Create main content area
-  const main = document.createElement('main');
-  main.id = 'main-content';
-  main.className = 'container';
-  app.appendChild(main);
-
-  // Load route-specific content
-  loadRoute(route, main);
+  if (!MOUNTERS[route]) route = 'disk';
+  _currentRoute = route;
+  const { main } = getChrome();
+  markNav(route);
+  main.innerHTML = '';
+  MOUNTERS[route](main);
+  main.focus({ preventScroll: true });
 }
 
-/**
- * Load route-specific content
- * @param {string} route - Route name
- * @param {HTMLElement} container - Container element
- */
-function loadRoute(route, container) {
-  switch (route) {
-    case 'disk':
-      container.innerHTML = '<div class="section"><p>Floppy disk interface (TODO)</p></div>';
-      break;
-    case 'checklist':
-      container.innerHTML = '<div class="section"><p>Checklist interface (TODO)</p></div>';
-      break;
-    case 'seal':
-      container.innerHTML = '<div class="section"><p>Seal interface (TODO)</p></div>';
-      break;
-    case 'export':
-      container.innerHTML = '<div class="section"><p>Export interface (TODO)</p></div>';
-      break;
-    case 'drill':
-      container.innerHTML = '<div class="section"><p>Drill interface (TODO)</p></div>';
-      break;
-    default:
-      container.innerHTML = '<div class="section"><p>Unknown route</p></div>';
-  }
+function handleHash() {
+  const hash = location.hash.slice(1) || 'disk';
+  render(MOUNTERS[hash] ? hash : 'disk');
 }
 
-/**
- * Handle hash changes for routing
- */
-function handleHashChange() {
-  const hash = window.location.hash.slice(1) || 'disk';
-  if (routes[hash]) {
-    render(hash);
+if (isBrowser) {
+  window.addEventListener('popstate', handleHash);
+  window.addEventListener('hashchange', handleHash);
+
+  // Inject app-level CSS additions not covered by app.css
+  const style = document.createElement('style');
+  style.textContent = `
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-lg);
+}
+.app-header__brand { display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer;user-select:none; }
+.app-header__logo { font-size:1.4rem; }
+.app-nav { display:flex;flex-wrap:wrap;gap:.25rem;list-style:none;margin:0;padding:0; }
+.app-nav__link {
+  display:block;padding:.35rem .7rem;border-radius:.25rem;
+  color:var(--color-text);text-decoration:none;font-size:.9rem;
+  transition:background .15s;
+}
+.app-nav__link:hover, .app-nav__link:focus { background:var(--color-accent);color:#fff;outline:none; }
+.app-nav__link--active { background:var(--color-accent);color:#fff; }
+.app-footer { text-align:center;font-size:.8rem;color:var(--color-text-secondary);margin-top:var(--space-xl);padding:var(--space-md); }
+#main-content { padding: var(--space-md); outline:none; }
+`;
+  document.head.appendChild(style);
+
+  // Boot
+  const isDemo = new URLSearchParams(location.search).has('demo');
+  if (isDemo) {
+    buildChrome();
+    mountDemo(document.getElementById('main-content'));
   } else {
-    navigate('disk');
+    handleHash();
   }
 }
-
-// Initialize
-window.addEventListener('hashchange', handleHashChange);
-handleHashChange();
