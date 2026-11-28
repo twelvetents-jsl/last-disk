@@ -77,8 +77,8 @@ For more information, see: https://github.com/[repo]/LAST DISK
 
   // Write files to disk
   const success = writeFiles(diskImage, [
-    { name: 'LASTDISK.HTM', bytes: new TextEncoder().encode(htm) },
-    { name: 'README.TXT', bytes: new TextEncoder().encode(readme) },
+    { name: 'LASTDISK.HTM', data: new TextEncoder().encode(htm) },
+    { name: 'README.TXT', data: new TextEncoder().encode(readme) },
   ]);
 
   if (!success) {
