@@ -8,7 +8,7 @@
  * can verify the entire flow without needing to generate a real disk.
  */
 
-import { buildDemoItems } from '../../scripts/gen-demo.mjs';
+import { buildDemoItems } from '../demo/build-demo.js';
 import { seal } from '../lib/crypto.js';
 import { pack } from '../lib/container.js';
 import { VIEWER_TEMPLATE } from '../generated/viewer-template.js';

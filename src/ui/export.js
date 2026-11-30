@@ -53,7 +53,7 @@ function createHTM(base64Container, label, viewerTemplate) {
     )
     .replace(
       /<\/body>/,
-      `<!-- LDSK:${base64Container} -->\n</body>`
+      `<!-- LDSK:data:application/octet-stream;base64,${base64Container} -->\n</body>`
     );
   return new TextEncoder().encode(htm);
 }
