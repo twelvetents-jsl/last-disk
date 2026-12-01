@@ -1,8 +1,8 @@
-# LAST DISK
+﻿# LAST DISK
 
 The floppy disk died, but its ghost still sits in every save icon. LAST DISK gives it a body again: a real 1.44 MB disk that holds the papers you would need if the house burned down tonight, encrypted, and openable in any modern browser.
 
-Live: https://taesa-7154.github.io/last-disk/?demo=1 (a sealed sample disk; its demo-only passphrase, `demo`, is shown on the screen).
+Live: https://twelvetents-jsl.github.io/last-disk/?demo=1 (a sealed sample disk; its demo-only passphrase, `demo`, is shown on the screen).
 
 ## What it is
 
