@@ -3,29 +3,36 @@
  *
  * Verifies:
  *   - Built-in commands work (check)
- *   - "<label> -- <command...>" form runs the command and logs to gate-log.txt
+ *   - "<label> -- <command...>" form runs the command and logs to the gate log
  *   - Unknown built-in names exit non-zero
  *   - Logs carry the expected format
+ *
+ * The test sets GATE_LOG_PATH to a temporary file so it never writes to the
+ * real .kiro/gate-log.txt.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { join, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { tmpdir } from 'os';
 
 const execFileAsync = promisify(execFile);
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const root = resolve(__dirname, '..');
-const gateLog = join(root, '.kiro/gate-log.txt');
 const gate = join(root, 'scripts/gate.mjs');
+
+// Create a temporary directory for this test run; destroyed at the end.
+const tmpDir = mkdtempSync(join(tmpdir(), 'gate-test-'));
+const tmpLog = join(tmpDir, 'gate-log.txt');
 
 function runGate(...args) {
   return execFileAsync(process.execPath, [gate, ...args], {
     cwd: root,
-    env: { ...process.env },
+    env: { ...process.env, GATE_LOG_PATH: tmpLog },
   }).catch(err => ({
     stdout: err.stdout || '',
     stderr: err.stderr || '',
@@ -34,10 +41,10 @@ function runGate(...args) {
   }));
 }
 
-/** Read all lines of gate-log.txt */
+/** Read all lines of the temporary gate log */
 function readLogLines() {
-  if (!existsSync(gateLog)) return [];
-  return readFileSync(gateLog, 'utf8').trim().split('\n').filter(Boolean);
+  if (!existsSync(tmpLog)) return [];
+  return readFileSync(tmpLog, 'utf8').trim().split('\n').filter(Boolean);
 }
 
 test('gate', async (t) => {
@@ -144,5 +151,11 @@ test('gate', async (t) => {
     const lines = readLogLines();
     const matchingLine = lines.find(l => l.includes(`| ${label} |`));
     assert.ok(matchingLine, 'Should log with the crypto-fs-properties label');
+  });
+
+  // ── Cleanup ───────────────────────────────────────────────────────────
+
+  t.after(() => {
+    try { rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
   });
 });

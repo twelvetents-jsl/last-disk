@@ -23,7 +23,9 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const gateLogPath = path.join(root, '.kiro/gate-log.txt');
+const gateLogPath = process.env.GATE_LOG_PATH
+  ? path.resolve(process.env.GATE_LOG_PATH)
+  : path.join(root, '.kiro/gate-log.txt');
 
 // ── Built-in named commands ───────────────────────────────────────────────
 
@@ -40,9 +42,9 @@ function logRun(label, exitCode, durationMs) {
   const timestamp = new Date().toISOString();
   const line = `${timestamp} | ${label} | exit=${exitCode} | ${durationMs}ms\n`;
 
-  const kiroDir = path.join(root, '.kiro');
-  if (!fs.existsSync(kiroDir)) {
-    fs.mkdirSync(kiroDir, { recursive: true });
+  const logDir = path.dirname(gateLogPath);
+  if (!fs.existsSync(logDir)) {
+    fs.mkdirSync(logDir, { recursive: true });
   }
 
   try {
