@@ -11,7 +11,8 @@
     "serve": "node scripts/gate.mjs serve",
     "build:viewer": "node scripts/gate.mjs build:viewer",
     "check": "node scripts/gate.mjs check",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "verify:image": "node scripts/verify-image.mjs"
   },
   "devDependencies": {
     "fast-check": "^3.13.0",
