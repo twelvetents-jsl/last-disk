@@ -396,6 +396,10 @@ function buildAddPanel(sealed, onAdd, currentItems) {
 // ── Mount ─────────────────────────────────────────────────────────────────
 
 export async function mountItems(container, categoryFilter) {
+  // Generation guard: later calls win, earlier async work exits before commit.
+  container._itemsGen = (container._itemsGen || 0) + 1;
+  const myGen = container._itemsGen;
+
   container.innerHTML = '';
 
   if (!document.getElementById('items-css')) {
@@ -503,6 +507,8 @@ export async function mountItems(container, categoryFilter) {
   }, items);
   wrap.appendChild(addPanel);
 
+  // Guard: if a newer mountItems(container) has started, don't commit stale DOM.
+  if (container._itemsGen !== myGen) return;
   container.appendChild(wrap);
 
   // Live reload on store changes — register at most once per container.

@@ -36,6 +36,7 @@ function navEntries() {
 }
 
 let _currentRoute = '';
+let _renderGen = 0; // monotonically increasing; each render() increments it
 
 /** Build the chrome once and return references */
 function buildChrome() {
@@ -90,13 +91,14 @@ function markNav(route) {
 }
 
 const MOUNTERS = {
-  disk:      mountFloppy,
-  checklist: mountChecklist,
-  seal:      mountSeal,
-  export:    mountExport,
-  drill:     mountDrill,
-  open:      mountOpenDisk,
-  demo:      mountDemo,
+  disk:             mountFloppy,
+  checklist:        mountChecklist,
+  'checklist-items': (container) => mountItems(container),
+  seal:             mountSeal,
+  export:           mountExport,
+  drill:            mountDrill,
+  open:             mountOpenDisk,
+  demo:             mountDemo,
 };
 
 export function navigate(route) {
@@ -110,14 +112,32 @@ export function navigate(route) {
 function render(route) {
   if (!MOUNTERS[route]) route = 'disk';
   _currentRoute = route;
+  const gen = ++_renderGen; // snapshot generation for this render
   const { main } = getChrome();
   markNav(route);
   // Cancel any live subscriptions from the previous screen before clearing.
   if (main._floppyUnsub) { main._floppyUnsub(); main._floppyUnsub = null; }
   if (main._itemsUnsub)  { main._itemsUnsub();  main._itemsUnsub  = null; }
   main.innerHTML = '';
-  MOUNTERS[route](main);
-  main.focus({ preventScroll: true });
+
+  // Run the mounter (possibly async) in a detached element, then swap in
+  // the result only when this generation is still current.
+  const scratch = document.createElement('div');
+  const result = MOUNTERS[route](scratch);
+  const attach = () => {
+    if (gen !== _renderGen) return; // a later render superseded us
+    main.innerHTML = '';
+    while (scratch.firstChild) main.appendChild(scratch.firstChild);
+    // Transfer any subscription handles the mounter placed on scratch
+    if (scratch._floppyUnsub) { main._floppyUnsub = scratch._floppyUnsub; scratch._floppyUnsub = null; }
+    if (scratch._itemsUnsub)  { main._itemsUnsub  = scratch._itemsUnsub;  scratch._itemsUnsub  = null; }
+    main.focus({ preventScroll: true });
+  };
+  if (result && typeof result.then === 'function') {
+    result.then(attach);
+  } else {
+    attach();
+  }
 }
 
 function handleHash() {

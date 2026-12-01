@@ -155,6 +155,11 @@ function buildBudgetPopover(bd) {
 // ── Main mount function ───────────────────────────────────────────────────
 
 export async function mountFloppy(container) {
+  // Generation guard: if another mountFloppy(container) starts before this
+  // one's async work finishes, the later call wins and this one silently exits.
+  container._floppyGen = (container._floppyGen || 0) + 1;
+  const myGen = container._floppyGen;
+
   container.innerHTML = '';
 
   // Inject component CSS
@@ -484,6 +489,10 @@ export async function mountFloppy(container) {
   ctrl.appendChild(actions);
   wrap.appendChild(svgWrap);
   wrap.appendChild(ctrl);
+
+  // Guard: if a newer mountFloppy(container) has already started (and cleared
+  // the container), don't append stale DOM.
+  if (container._floppyGen !== myGen) return;
   container.appendChild(wrap);
 
   // ── Budget popover toggle ─────────────────────────────────────────────
@@ -514,5 +523,10 @@ export async function mountFloppy(container) {
   if (container._floppyUnsub) {
     container._floppyUnsub();
   }
-  container._floppyUnsub = subscribe(() => mountFloppy(container));
+  // myGen was captured at the top of this mount; the subscribe callback
+  // skips if a newer mountFloppy has already bumped _floppyGen.
+  container._floppyUnsub = subscribe(() => {
+    if (container._floppyGen !== myGen) return;
+    mountFloppy(container);
+  });
 }

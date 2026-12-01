@@ -42,6 +42,10 @@ function totalEssentials() {
 }
 
 export async function mountChecklist(container) {
+  // Generation guard: later calls win.
+  container._checklistGen = (container._checklistGen || 0) + 1;
+  const myGen = container._checklistGen;
+
   container.innerHTML = '';
 
   if (!document.getElementById('checklist-css')) {
@@ -225,13 +229,10 @@ export async function mountChecklist(container) {
 
   const allBtn = document.createElement('button');
   allBtn.textContent = '📂 Manage all items';
-  allBtn.addEventListener('click', () => {
-    // Open items directly in a simple overlay inside main
-    const c = document.getElementById('main-content');
-    if (c) { c.innerHTML = ''; mountItems(c); }
-  });
+  allBtn.addEventListener('click', () => navigate('checklist-items'));
   wrap.appendChild(allBtn);
 
+  if (container._checklistGen !== myGen) return;
   container.appendChild(wrap);
 }
 

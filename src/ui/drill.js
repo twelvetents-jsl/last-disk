@@ -53,6 +53,10 @@ function extractFromIMG(bytes) {
 // ── Mount ─────────────────────────────────────────────────────────────────
 
 export async function mountDrill(container) {
+  // Generation guard: later calls win.
+  container._drillGen = (container._drillGen || 0) + 1;
+  const myGen = container._drillGen;
+
   container.innerHTML = '';
 
   if (!document.getElementById('drill-css')) {
@@ -275,6 +279,7 @@ export async function mountDrill(container) {
   });
 
   wrap.appendChild(fmtWrap);
+  if (container._drillGen !== myGen) return;
   container.appendChild(wrap);
 }
 
