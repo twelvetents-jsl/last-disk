@@ -1,0 +1,60 @@
+# Kiro CLI session output: archivist agent, 2026-11-29 (KST 07:10-07:11)
+# kiro-cli chat --no-interactive --trust-tools=read,grep,glob,shell,todo --trust-workspace
+#   --agent archivist "<prompt>"; ANSI colour codes stripped,
+# the login line removed and the local repository path shortened to <repo>.
+# Files read: .kiro/steering/security.md, .kiro/steering/tech.md, package.json;
+# directory listings of the repository root and tools/. Nothing under src/ or viewer/.
+
+I'll start by reading the allowed specification and configuration files, then write the clean-room opener without reading the implementation.
+[tool] Reading security.md:1, tech.md:1, package.json:1
+[tool] status: Completed
+Now I'll check the directory structure and create the tools/clean-room-opener folder:
+[tool] Reading listing last-disk
+[tool] status: Completed
+Good, the tools folder exists. Let me check its contents:
+[tool] Reading listing tools
+[tool] status: Completed
+Now I'll write the clean-room opener. Based on the security.md specification, I need to:
+1. Parse the LDSK v1 container format
+2. Extract base64 from HTM or read LASTDISK.HTM from FAT12 image
+3. Validate iteration bounds
+4. Derive key with PBKDF2-SHA256
+5. Decrypt AES-GCM with header as AAD
+6. Unpack archive and verify SHA-256 for each file
+7. Output manifest as JSON
+Let me start by creating the main opener:
+[tool] Creating open.mjs
+[tool] status: Completed
+Now let me create the SPEC_GAPS.md document to record all ambiguities I encountered:
+[tool] Creating SPEC_GAPS.md
+[tool] status: Completed
+Now let me make the script executable and commit it:
+[tool] Running: chmod +x <repo>/tools/clean-room-opener/open.mjs
+[tool] status: Completed
+Now commit:
+[tool] Running: cd <repo> && git add tools/clean-room-opener/open.mjs tools/clean-room-opener/SPEC_GAPS.md && git commit -m "archivist: clean-room opener from securi...
+[tool] status: Completed
+Perfect. The clean-room opener has been successfully created and committed. Here's what was implemented:
+## Summary
+**`tools/clean-room-opener/open.mjs`** — A Node 22 CLI that:
+- Accepts `open.mjs <LASTDISK.HTM|LASTDISK.IMG> <passphrase>` arguments
+- Extracts the LDSK v1 container from either an HTM file (via base64 extraction) or a FAT12 image (by reading the filesystem)
+- Parses the container header and validates iteration bounds (600,000–10,000,000)
+- Derives the AES-256 key using PBKDF2-HMAC-SHA256 with the stored salt and iterations
+- Decrypts the archive using AES-GCM with the container header as additional data
+- Unpacks the manifest and verifies every file's SHA-256 hash
+- Outputs the manifest as JSON to stdout
+- Shows generic error messages on failure
+**`tools/clean-room-opener/SPEC_GAPS.md`** — Documents 10 specification ambiguities encountered:
+1. Ciphertext/tag structure
+2. AAD composition (whether ciphertext length is included)
+3. Archive layout and offset semantics
+4. Base64 embedding format in HTM
+5. FAT12 cluster numbering and directory entry format
+6. File size encoding
+7. HTM file location assumptions
+8. Passphrase UTF-8 encoding
+9. Manifest schema details
+10. Error message scope
+Both files are committed with message: `archivist: clean-room opener from security.md`
+EXIT 0 2026-11-29 07:11:18

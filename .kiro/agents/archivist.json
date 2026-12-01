@@ -57,13 +57,6 @@
       {
         "capability": "shell",
         "effect": "allow"
-      },
-      {
-        "capability": "fs_read",
-        "match": [
-          "./**"
-        ],
-        "effect": "allow"
       }
     ]
   },
