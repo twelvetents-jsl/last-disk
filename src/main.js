@@ -118,6 +118,7 @@ function render(route) {
   // Cancel any live subscriptions from the previous screen before clearing.
   if (main._floppyUnsub) { main._floppyUnsub(); main._floppyUnsub = null; }
   if (main._itemsUnsub)  { main._itemsUnsub();  main._itemsUnsub  = null; }
+  if (main._checklistUnsub) { main._checklistUnsub(); main._checklistUnsub = null; }
   main.innerHTML = '';
 
   // Run the mounter (possibly async) in a detached element, then swap in
@@ -131,7 +132,7 @@ function render(route) {
     // A mounter that subscribes to the store re-renders the element it was given,
     // and that element is the detached scratch div. Drop those subscriptions and
     // re-render this route instead, so store changes reach the visible screen.
-    for (const key of ['_floppyUnsub', '_itemsUnsub']) {
+    for (const key of ['_floppyUnsub', '_itemsUnsub', '_checklistUnsub']) {
       if (scratch[key]) {
         scratch[key]();
         scratch[key] = null;

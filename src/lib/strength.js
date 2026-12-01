@@ -62,20 +62,14 @@ export function estimateEntropy(passphrase) {
   // Generate feedback
   let feedback = [];
 
+  // Steering rule: nudge toward four or more random words first.
+  if (!isRandomWords && (adjustedBits < 60 || passphrase.length < 16)) {
+    feedback.push('Try four or more random words, like "lantern quiet maple orbit"' +
+      (hasUpper && hasDigit && hasSpecial ? '.' : ', or mix in uppercase letters, numbers and symbols.'));
+  }
+
   if (passphrase.length < 12) {
-    feedback.push('Longer passphrases are stronger.');
-  }
-
-  if (!hasUpper) {
-    feedback.push('Add uppercase letters for more entropy.');
-  }
-
-  if (!hasDigit) {
-    feedback.push('Add numbers for more entropy.');
-  }
-
-  if (!hasSpecial) {
-    feedback.push('Add special characters for more entropy.');
+    feedback.push('Use at least 12 characters.');
   }
 
   if (isRandomWords) {

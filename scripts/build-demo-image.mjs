@@ -3,96 +3,45 @@
 /**
  * scripts/build-demo-image.mjs — Build a demo FAT12 image for CI verification
  *
- * Generates a sample LAST DISK image (LASTDISK.IMG) with synthetic demo documents.
- * The image is exactly 1,474,560 bytes and can be verified with fsck.fat and mtools.
+ * Builds the sample disk through the same exportDisk() the app's Export screen
+ * uses: pack, seal (AES-GCM, PBKDF2 600,000), LASTDISK.HTM with the container,
+ * README.TXT, and a 1,474,560-byte FAT12 image holding both. It also writes the
+ * HTM and README next to the image so CI can compare them with what mtools
+ * copies back off the image (cmp).
  *
  * Usage: node scripts/build-demo-image.mjs [output-path]
  */
 
-import { format, writeFiles } from '../src/lib/fat12.js';
-import { VIEWER_TEMPLATE } from '../src/generated/viewer-template.js';
-import { seal } from '../src/lib/crypto.js';
-import { pack } from '../src/lib/container.js';
+import { exportDisk } from '../src/ui/export.js';
 import { buildDemoItems } from './gen-demo.mjs';
 import { writeFileSync } from 'fs';
-import { resolve } from 'path';
-import { bytesToBase64 } from '../src/lib/base64.js';
+import { resolve, dirname, join } from 'path';
 
+// Demo-only passphrase, shown on the demo screen. Never use a short passphrase for a real disk.
 const DEMO_PASSPHRASE = 'demo';
 
 async function buildDemoImage(outputPath) {
-  // Generate demo items
   const items = await buildDemoItems();
-  
-  // Convert to format needed by pack()
-  const files = items.map(it => ({
-    name: it.name,
-    type: it.type || 'binary',
-    mimeType: it.type,
-    data: it.data instanceof Uint8Array ? it.data : new TextEncoder().encode(it.data),
-  }));
-
-  // Pack and seal
-  const archive = await pack(files);
-  const container = await seal(archive, DEMO_PASSPHRASE);
-
-  // Create base64 container for viewer
-  const base64Container = bytesToBase64(container);
-
-  // Create label
-  const label = {
+  const { htm, img, readme } = await exportDisk({
+    items,
     familyName: 'Sample Family',
-    sealedDate: new Date().toISOString().split('T')[0],
-    sealed: true,
-    items: files.length,
-  };
-
-  // Create the HTM viewer with embedded container
-  const labelJson = JSON.stringify(label);
-  const htm = VIEWER_TEMPLATE
-    .replace(
-      /<script type="application\/json" id="label">.*?<\/script>/s,
-      `<script type="application/json" id="label">${labelJson}</script>`
-    )
-    .replace(
-      /<script type="application\/octet-stream" id="ldsk">.*?<\/script>/s,
-      `<script type="application/octet-stream" id="ldsk">${base64Container}</script>`
-    );
-
-  // Create README.TXT
-  const readme = `LAST DISK — Sample Family
-Sealed: ${label.sealedDate}
-
-This is a demonstration disk with ${files.length} sample documents.
-Passphrase: demo
-
-For more information, see: https://github.com/[repo]/LAST DISK
-`;
-
-  // Format a 1.44 MB FAT12 disk
-  const diskImage = format();
-
-  // Write files to disk
-  const success = writeFiles(diskImage, [
-    { name: 'LASTDISK.HTM', data: new TextEncoder().encode(htm) },
-    { name: 'README.TXT', data: new TextEncoder().encode(readme) },
-  ]);
-
-  if (!success) {
-    throw new Error('Failed to write files to FAT12 image');
+    passphrase: DEMO_PASSPHRASE,
+    labelMeta: {},
+  });
+  if (img.length !== 1474560) {
+    throw new Error(`Image is ${img.length} bytes, expected 1474560`);
   }
-
-  // Write to output file
-  writeFileSync(outputPath, diskImage);
-  console.log(`Demo image written to ${outputPath} (${diskImage.length} bytes)`);
-
-  return diskImage;
+  writeFileSync(outputPath, img);
+  writeFileSync(join(dirname(outputPath), 'LASTDISK.HTM'), htm);
+  writeFileSync(join(dirname(outputPath), 'README.TXT'), readme);
+  console.log(`Demo image written to ${outputPath} (${img.length} bytes; LASTDISK.HTM ${htm.length} bytes, ${items.length} items)`);
+  return img;
 }
 
 // If run as script
 if (import.meta.url === `file://${process.argv[1]}`) {
   const outputPath = process.argv[2] || 'test/out/LASTDISK.IMG';
-  
+
   // Ensure output directory exists
   const { mkdirSync, existsSync } = await import('fs');
   const dir = outputPath.substring(0, outputPath.lastIndexOf('/'));

@@ -30,21 +30,27 @@ const W = 320, H = 380;
 const BODY_X = 20, BODY_Y = 20, BODY_W = 280, BODY_H = 340;
 const CORNER_R = 18;
 
-// Label area
-const LABEL_X = 48, LABEL_Y = 44, LABEL_W = 220, LABEL_H = 148;
+// Layout follows a real 3.5" disk: metal shutter on the top edge, hub in the
+// body, label on the lower part, write-protect slider and density hole at the
+// bottom corners.
 
-// Shutter
-const SHUTTER_Y = BODY_Y + BODY_H - 70, SHUTTER_H = 54, SHUTTER_W = BODY_W;
+// Label area (bottom)
+const LABEL_X = 52, LABEL_Y = 256, LABEL_W = 216, LABEL_H = 96;
+
+// Shutter (top edge, centred) and its window
+const SHUTTER_W = 150, SHUTTER_H = 98, SHUTTER_X = (W - SHUTTER_W) / 2, SHUTTER_Y = BODY_Y;
+const WINDOW_X = SHUTTER_X + 84, WINDOW_Y = SHUTTER_Y + 16, WINDOW_W = 30, WINDOW_H = 64;
 
 // Hub / capacity ring centre
-const HUB_CX = W / 2, HUB_CY = 288, HUB_R = 28;
+const HUB_CX = W / 2, HUB_CY = 186, HUB_R = 28;
 const RING_R = 56; // ring radius for sector ticks
 
-// Write-protect tab square
-const TAB_SIZE = 20;
-// Sealed position (top-left corner cutout area)
-const TAB_OPEN_X = BODY_X + 4, TAB_OPEN_Y = BODY_Y + 4;
-const TAB_SEALED_X = BODY_X + 4, TAB_SEALED_Y = BODY_Y + 36;
+// Write-protect slider (bottom-left corner): it slides down to cover the hole when sealed
+const TAB_SIZE = 16;
+const TAB_OPEN_X = BODY_X + 8, TAB_OPEN_Y = BODY_Y + BODY_H - 46;
+const TAB_SEALED_X = TAB_OPEN_X, TAB_SEALED_Y = BODY_Y + BODY_H - 30;
+// Density hole (bottom-right corner)
+const HD_X = BODY_X + BODY_W - 24, HD_Y = BODY_Y + BODY_H - 30, HD_SIZE = 14;
 
 // ── SVG helpers ──────────────────────────────────────────────────────────
 
@@ -191,7 +197,7 @@ export async function mountFloppy(container) {
 .floppy-budget__table th, .floppy-budget__table td { padding:.25rem .4rem;border-bottom:1px solid var(--color-border); }
 .floppy-budget__table th { text-align:left; }
 .capacity-bar { background:var(--color-border);border-radius:4px;height:12px;overflow:hidden; }
-.capacity-bar__fill { height:100%;background:linear-gradient(90deg,#4a7;#e06030);transition:width .3s; }
+.capacity-bar__fill { height:100%;background:linear-gradient(90deg,#4a7,#e06030);transition:width .3s; }
 .capacity-info { font-size:.9rem;display:flex;justify-content:space-between; }
 .floppy-actions { display:flex;flex-wrap:wrap;gap:.5rem; }
 .floppy-actions button { flex:1;min-width:100px; }
@@ -245,25 +251,21 @@ export async function mountFloppy(container) {
   });
   svg.appendChild(body);
 
-  // Metal slide/shutter (bottom)
+  // Metal shutter on the top edge
   const shutterG = el('g', { class: 'floppy__shutter', 'aria-hidden': 'true' });
-  const shutterBg = el('rect', {
-    x: BODY_X, y: SHUTTER_Y, width: SHUTTER_W, height: SHUTTER_H,
-    fill: '#c9ccd1', rx: 0,
-  });
-  shutterG.appendChild(shutterBg);
-  // Shutter opening slot
-  const slotW = 80, slotH = 10;
-  const slotX = BODY_X + (SHUTTER_W - slotW) / 2;
-  const slotY = SHUTTER_Y + (SHUTTER_H - slotH) / 2;
-  if (!sealed) {
-    // Slot visible when unsealed (shutter open)
-    const slot = el('rect', {
-      x: slotX, y: slotY, width: slotW, height: slotH,
-      fill: '#1a1a1a', rx: 3,
-    });
-    shutterG.appendChild(slot);
-  }
+  shutterG.appendChild(el('rect', {
+    x: SHUTTER_X, y: SHUTTER_Y, width: SHUTTER_W, height: SHUTTER_H,
+    fill: '#c9ccd1', stroke: '#9aa0a8', 'stroke-width': 1, rx: 2,
+  }));
+  // Shutter window: open (media visible) while unsealed, closed when sealed
+  shutterG.appendChild(el('rect', {
+    x: WINDOW_X, y: WINDOW_Y, width: WINDOW_W, height: WINDOW_H,
+    fill: sealed ? '#b4b9c0' : '#3b2f2a', stroke: '#9aa0a8', 'stroke-width': 1, rx: 3,
+  }));
+  // Pressed groove beside the window
+  shutterG.appendChild(el('rect', {
+    x: SHUTTER_X + 16, y: SHUTTER_Y + 22, width: 46, height: 6, fill: '#b4b9c0', rx: 2,
+  }));
   svg.appendChild(shutterG);
 
   // Label area
@@ -329,12 +331,12 @@ export async function mountFloppy(container) {
   // "PROTECTED" badge on label when sealed
   if (sealed) {
     const badge = el('rect', {
-      x: LABEL_X + LABEL_W - 76, y: LABEL_Y + 108,
+      x: LABEL_X + LABEL_W - 76, y: LABEL_Y + 66,
       width: 68, height: 18, fill: '#b02020', rx: 3,
     });
     svg.appendChild(badge);
     svg.appendChild(el('text', {
-      x: LABEL_X + LABEL_W - 42, y: LABEL_Y + 121,
+      x: LABEL_X + LABEL_W - 42, y: LABEL_Y + 79,
       'text-anchor': 'middle', 'font-family': 'monospace',
       'font-size': '9', 'font-weight': 'bold', fill: '#fff',
       'letter-spacing': '1',
@@ -360,36 +362,25 @@ export async function mountFloppy(container) {
     fill: '#1a2530',
   }));
 
-  // Write-protect tab (sliding square in top-left notch area)
+  // Write-protect slider (bottom-left): a track with a slider; sealed = slider
+  // moved down and the hole open, like a real write-protected disk.
   const tabX = TAB_OPEN_X;
   const tabY = sealed ? TAB_SEALED_Y : TAB_OPEN_Y;
-  const tabGroup = el('g', {
-    class: 'floppy__tab',
-    'aria-hidden': 'true',
-    style: 'transition: transform 0.3s ease',
-  });
+  const tabGroup = el('g', { class: 'floppy__tab', 'aria-hidden': 'true' });
+  tabGroup.appendChild(el('rect', {
+    x: tabX - 2, y: TAB_OPEN_Y - 2, width: TAB_SIZE + 4, height: TAB_SEALED_Y - TAB_OPEN_Y + TAB_SIZE + 4,
+    fill: '#151d2b', rx: 3,
+  }));
   tabGroup.appendChild(el('rect', {
     x: tabX, y: tabY, width: TAB_SIZE, height: TAB_SIZE,
-    fill: sealed ? '#c9ccd1' : '#3a7a3a', rx: 3,
+    fill: sealed ? '#d0a030' : '#3a7a3a', rx: 2,
     stroke: '#667788', 'stroke-width': 1,
   }));
-  // Tab hole (open = hole visible through tab, sealed = tab covers hole)
-  if (!sealed) {
-    tabGroup.appendChild(el('rect', {
-      x: tabX + 5, y: tabY + 5, width: 10, height: 10,
-      fill: '#1a1a1a', rx: 1,
-    }));
-  }
   svg.appendChild(tabGroup);
-
-  // "PROTECTED" text near tab when sealed
-  if (sealed) {
-    svg.appendChild(el('text', {
-      x: tabX + TAB_SIZE + 4, y: tabY + TAB_SIZE / 2 + 4,
-      'font-family': 'monospace', 'font-size': '8', fill: '#c9ccd1',
-      'dominant-baseline': 'middle',
-    }, 'PROTECTED'));
-  }
+  // Density hole (bottom-right)
+  svg.appendChild(el('rect', {
+    x: HD_X, y: HD_Y, width: HD_SIZE, height: HD_SIZE, fill: '#151d2b', rx: 2, 'aria-hidden': 'true',
+  }));
 
   // Capacity ring info button (small circle on ring)
   const infoBtn = el('circle', {

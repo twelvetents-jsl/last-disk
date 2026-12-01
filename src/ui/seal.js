@@ -15,8 +15,7 @@ import { getState, updateMeta, unlock, lock, isUnlocked, diskExists, subscribe }
 import { playSeek, playClick } from './sound.js';
 import { navigate } from '../main.js';
 
-const RECOVERY_NOTICE = `There is no recovery. If you forget the passphrase, the disk cannot be
-opened by anyone, including us.`;
+const RECOVERY_NOTICE = 'There is no recovery. If you forget the passphrase, the disk cannot be opened by anyone, including us.';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -71,7 +70,7 @@ export async function mountSeal(container) {
 .seal-strength-label { font-size:.85rem; }
 .seal-notice {
   background:#fff8e1;border:1px solid #f0c040;border-radius:.25rem;
-  padding:.75rem;font-size:.9rem;line-height:1.5;white-space:pre-line;
+  padding:.75rem;font-size:.9rem;line-height:1.5;
 }
 .seal-notice strong { display:block;margin-bottom:.25rem; }
 .seal-error { color:var(--color-error);font-size:.9rem;min-height:1.2rem; }

@@ -106,3 +106,10 @@ test('strength', async (t) => {
     assert.ok(result.feedback.includes('words') || result.bits >= 40);
   });
 });
+
+test('strength nudges toward four or more random words first', () => {
+  const short = estimateEntropy('Summer2024!');
+  assert.match(short.feedback, /^Try four or more random words/);
+  const words = estimateEntropy('lantern quiet maple orbit');
+  assert.doesNotMatch(words.feedback, /uppercase|numbers|symbols/);
+});

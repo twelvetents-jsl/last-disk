@@ -9,6 +9,8 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      MTOOLS_SKIP_CHECK: 1
     
     steps:
     - uses: actions/checkout@v4
@@ -35,14 +37,20 @@ jobs:
     - name: List files with mdir
       run: mdir -i test/out/LASTDISK.IMG ::
     
-    - name: Extract and verify LASTDISK.HTM
+    - name: Copy both files off the image and compare them byte for byte
       run: |
-        mcopy -i test/out/LASTDISK.IMG ::LASTDISK.HTM test/out/LASTDISK.HTM.extracted
-        # Compare byte counts
-        ORIG_SIZE=$(stat -f%z test/out/LASTDISK.IMG 2>/dev/null || stat -c%s test/out/LASTDISK.IMG)
-        EXTRACTED_SIZE=$(stat -f%z test/out/LASTDISK.HTM.extracted 2>/dev/null || stat -c%s test/out/LASTDISK.HTM.extracted)
-        echo "Image size: $ORIG_SIZE bytes"
-        echo "Extracted file size: $EXTRACTED_SIZE bytes"
+        mkdir -p test/out/extracted
+        mcopy -n -i test/out/LASTDISK.IMG ::LASTDISK.HTM test/out/extracted/LASTDISK.HTM
+        mcopy -n -i test/out/LASTDISK.IMG ::README.TXT test/out/extracted/README.TXT
+        cmp test/out/LASTDISK.HTM test/out/extracted/LASTDISK.HTM
+        cmp test/out/README.TXT test/out/extracted/README.TXT
+        echo "LASTDISK.HTM and README.TXT on the image match the builder's files byte for byte"
+
+    - name: Open the copied page with the clean-room opener
+      run: |
+        node tools/clean-room-opener/open.mjs test/out/extracted/LASTDISK.HTM demo > test/out/manifest.json
+        test "$(grep -c '"verified": true' test/out/manifest.json)" -eq 4
+        echo "4 of 4 items opened and verified by the clean-room opener"
     
     - name: Verify image size
       run: |

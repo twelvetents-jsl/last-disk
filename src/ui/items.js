@@ -494,9 +494,10 @@ export async function mountItems(container, categoryFilter) {
   wrap.className = 'items-wrap';
 
   const h2 = document.createElement('h2');
+  // The group's own title is already the heading above; this one counts its items.
   h2.textContent = categoryFilter
-    ? (CHECKLIST_DATA.find(c => c.id === categoryFilter)?.title || 'Items')
-    : 'All items';
+    ? `Items in this group (${displayed.length})`
+    : `All items (${displayed.length})`;
   wrap.appendChild(h2);
 
   // Item list

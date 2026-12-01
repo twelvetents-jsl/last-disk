@@ -1,9 +1,10 @@
 /**
  * src/ui/checklist-ui.js — Checklist screen (task 13)
  *
- * Shows all 12 Ready.gov essentials (+ 2 "our addition" groups),
- * progress "n of 12 essentials", Ready.gov citation with links,
- * per-category items panel, and sound toggle.
+ * Shows the 15 essentials from Ready.gov (+ 2 "our addition" groups),
+ * progress "n of 15 essentials", Ready.gov citation with links,
+ * per-category items panel, and sound toggle. Re-renders on store changes,
+ * so an import ticks its essential at once; open groups stay open.
  */
 
 import { CHECKLIST_DATA } from '../lib/checklist.js';
@@ -14,6 +15,11 @@ import { navigate } from '../main.js';
 
 const READYGOV_URL = 'https://www.ready.gov/financial-preparedness';
 const READYGOV_KIT_URL = 'https://www.ready.gov/kit';
+
+// Kept across re-renders: which groups are open, and the item panels whose
+// store subscriptions must be dropped when the screen is rebuilt.
+const openGroups = new Set();
+let itemPanels = [];
 
 function countEssentials(items) {
   // Count how many individual essentials (checklist sub-items) are covered.
@@ -39,6 +45,12 @@ export async function mountChecklist(container) {
   // Generation guard: later calls win.
   container._checklistGen = (container._checklistGen || 0) + 1;
   const myGen = container._checklistGen;
+
+  // Item panels from the previous render subscribed to the store; drop them.
+  for (const sub of itemPanels) {
+    if (sub._itemsUnsub) { sub._itemsUnsub(); sub._itemsUnsub = null; }
+  }
+  itemPanels = [];
 
   container.innerHTML = '';
 
@@ -199,6 +211,7 @@ export async function mountChecklist(container) {
     // Items sub-mount (expandable)
     const subContainer = document.createElement('div');
     body.appendChild(subContainer);
+    itemPanels.push(subContainer);
 
     let expanded = false;
     function toggleGroup() {
@@ -206,13 +219,17 @@ export async function mountChecklist(container) {
       group.classList.toggle('checklist-group--collapsed', !expanded);
       hdr.setAttribute('aria-expanded', String(expanded));
       if (expanded) {
+        openGroups.add(cat.id);
         mountItems(subContainer, cat.id);
       } else {
+        openGroups.delete(cat.id);
+        if (subContainer._itemsUnsub) { subContainer._itemsUnsub(); subContainer._itemsUnsub = null; }
         subContainer.innerHTML = '';
       }
     }
-    // Start collapsed
+    // Start collapsed, unless the group was open before this re-render
     group.classList.add('checklist-group--collapsed');
+    if (openGroups.has(cat.id)) toggleGroup();
 
     hdr.addEventListener('click', toggleGroup);
     hdr.addEventListener('keydown', e => {
@@ -235,6 +252,11 @@ export async function mountChecklist(container) {
 
   if (container._checklistGen !== myGen) return;
   container.appendChild(wrap);
+
+  // Live update: progress, ticks and badges follow the store. The router
+  // (main.js attach) swaps this listener for a re-render of the visible route.
+  if (container._checklistUnsub) container._checklistUnsub();
+  container._checklistUnsub = subscribe(() => mountChecklist(container));
 }
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
