@@ -170,6 +170,12 @@ export async function mountFloppy(container) {
 .floppy-wrap { display:flex;flex-wrap:wrap;gap:var(--space-lg);align-items:flex-start;justify-content:center; }
 .floppy-svg-wrap { position:relative;display:inline-block; }
 .floppy-svg { width:min(320px,90vw);height:auto;display:block; }
+@media (min-width:900px) {
+  .floppy-wrap { flex-wrap:nowrap; gap:2rem; }
+  .floppy-svg-wrap { flex-shrink:0; }
+  .floppy-svg { width:448px; }
+  .floppy-controls { flex:1; min-width:240px; max-width:none; }
+}
 .floppy-label-edit { background:transparent;border:none;width:100%;font:inherit;cursor:text; }
 .floppy-label-edit:focus { outline:2px dashed #8899bb;border-radius:3px; }
 .floppy-controls { flex:1;min-width:260px;max-width:420px;display:flex;flex-direction:column;gap:var(--space-md); }
