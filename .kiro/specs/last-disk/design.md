@@ -18,7 +18,7 @@ items (UI) ─▶ fit.js plan ─▶ canvas encode ─▶ working set (IndexedDB
 - `strength.js`: `estimate(pass) → { bits, label }`, using length × log2(pool) with a penalty for repeats and a bonus for four or more words.
 
 ## Viewer
-`viewer.html` holds one `<script type="application/octet-stream" id="ldsk">BASE64</script>` and an inline `viewer.js`. That script reads the label JSON from a `<script type="application/json" id="label">`, prompts for the passphrase, derives the key, decrypts, verifies hashes and renders. It uses no external resources, and the CSP meta is `default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'`.
+`viewer.html` holds the label JSON in a `<script type="application/json" id="label">` and an inline `viewer.js`; the export appends the base64 container as an HTML comment just before `</body>` (`<!-- LDSK:data:application/octet-stream;base64,… -->`, see security.md "HTM embedding"; this replaced an earlier `<script id="ldsk">` element). The viewer reads the label JSON, prompts for the passphrase, derives the key, decrypts, verifies hashes and renders. It uses no external resources, and the CSP meta is `default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'`.
 
 ## Floppy UI
 An SVG 3.5" disk with a slate-blue body (`#2b3a55`), an aluminium shutter (`#c9ccd1`) and a cream label (`#f3ead2`) in handwritten-style system fonts. The write-protect tab is a sliding square in the corner, with the text "PROTECTED" shown as text as well as by position. The capacity ring around the hub shows 2,880 sector ticks. Used sectors light up in the order they would be written.
