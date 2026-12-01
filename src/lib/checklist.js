@@ -239,3 +239,22 @@ export function findItem(categoryId, itemId) {
   if (!category) return null;
   return category.items.find(i => i.id === itemId) || null;
 }
+
+/**
+ * Return the ID of the first essential in a category not yet covered by an item.
+ * An essential is covered when at least one store item has matching category and
+ * essential fields.  Falls back to null if every essential is covered.
+ *
+ * @param {string} categoryId
+ * @param {Array}  items - store items; each has { category, essential }
+ * @returns {string|null}
+ */
+export function firstUnticked(categoryId, items) {
+  const cat = findCategory(categoryId);
+  if (!cat) return null;
+  for (const ess of cat.items) {
+    const covered = items.some(i => i.category === categoryId && i.essential === ess.id);
+    if (!covered) return ess.id;
+  }
+  return null;
+}

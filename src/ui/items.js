@@ -11,6 +11,7 @@
  */
 
 import { CHECKLIST_DATA } from '../lib/checklist.js';
+import { firstUnticked } from '../lib/checklist.js';
 import { findFit } from '../lib/fit.js';
 import { budgetBreakdown, TOTAL_SECTORS, DATA_AREA_SECTORS } from '../lib/geometry.js';
 import { VIEWER_TEMPLATE } from '../generated/viewer-template.js';
@@ -37,6 +38,14 @@ function categoryOptions(selected) {
   return CHECKLIST_DATA.map(cat =>
     `<option value="${esc(cat.id)}" ${cat.id === selected ? 'selected' : ''}>${esc(cat.title)}</option>`
   ).join('');
+}
+
+function essentialOptions(categoryId, selected) {
+  const cat = CHECKLIST_DATA.find(c => c.id === categoryId);
+  if (!cat) return '<option value="">—</option>';
+  return ['<option value="">— none —</option>', ...cat.items.map(ess =>
+    `<option value="${esc(ess.id)}" ${ess.id === selected ? 'selected' : ''}>${esc(ess.title)}</option>`
+  )].join('');
 }
 
 // ── Image fitting with OffscreenCanvas ───────────────────────────────────
@@ -125,7 +134,7 @@ function computeBudget(currentItems, addingCount = 1) {
 
 // ── Item card DOM ─────────────────────────────────────────────────────────
 
-function buildItemCard(item, sealed, onRemove, onRename, onRecat) {
+function buildItemCard(item, sealed, onRemove, onRename, onRecat, onReessential) {
   const card = document.createElement('div');
   card.className = 'item-card';
   card.dataset.id = item.id;
@@ -159,6 +168,9 @@ function buildItemCard(item, sealed, onRemove, onRename, onRecat) {
         ${sealed ? '' : `
           <select class="item-card__cat" aria-label="Category">
             ${categoryOptions(item.category)}
+          </select>
+          <select class="item-card__essential" aria-label="Covers essential">
+            ${essentialOptions(item.category, item.essential)}
           </select>`
         }
       </div>
@@ -171,7 +183,13 @@ function buildItemCard(item, sealed, onRemove, onRename, onRecat) {
     nameIn?.addEventListener('change', () => onRename(item.id, nameIn.value.trim() || item.name));
 
     const catSel = card.querySelector('.item-card__cat');
-    catSel?.addEventListener('change', () => onRecat(item.id, catSel.value));
+    catSel?.addEventListener('change', () => {
+      // When category changes, reset essential to first unticked of new category
+      onRecat(item.id, catSel.value);
+    });
+
+    const essSel = card.querySelector('.item-card__essential');
+    essSel?.addEventListener('change', () => onReessential(item.id, essSel.value || undefined));
 
     card.querySelector('.item-card__remove')?.addEventListener('click', () => onRemove(item.id));
   }
@@ -293,10 +311,19 @@ function buildAddPanel(sealed, onAdd, currentItems) {
     const { share, remaining, bd } = computeBudget(currentItems, files.length);
     playSeek();
 
+    // Track essentials assigned in this batch so we don't double-tick
+    const assignedThisBatch = [];
+
     for (const file of Array.from(files)) {
       try {
         let data, mimeType, beforeBytes, afterBytes;
         const name = file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Document';
+        const cat = getCat();
+
+        // Auto-assign first unticked essential of the chosen category.
+        // Consider both existing items and those assigned in this batch.
+        const allSoFar = [...currentItems, ...assignedThisBatch];
+        const essential = firstUnticked(cat, allSoFar) ?? undefined;
 
         if (file.type.startsWith('image/')) {
           const mode = getMode();
@@ -320,16 +347,21 @@ function buildAddPanel(sealed, onAdd, currentItems) {
           continue;
         }
 
-        await onAdd({
+        const newItem = {
           id: uid(),
           name,
           type: file.type.startsWith('image/') ? 'image' : 'pdf',
-          category: getCat(),
+          category: cat,
+          essential,
           mimeType,
           data,
           beforeBytes,
           afterBytes,
-        });
+        };
+        // Track this item for batch essential allocation
+        if (essential) assignedThisBatch.push({ category: cat, essential });
+
+        await onAdd(newItem);
         playClick();
       } catch (err) {
         if (err.overflow) {
@@ -426,6 +458,7 @@ export async function mountItems(container, categoryFilter) {
 .item-card__details { display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.2rem; }
 .item-card__size { font-size:.8rem;color:var(--color-text-secondary); }
 .item-card__cat { font-size:.8rem;padding:.1rem .3rem;border-radius:.2rem; }
+.item-card__essential { font-size:.8rem;padding:.1rem .3rem;border-radius:.2rem; }
 .item-card__remove { background:none;border:none;color:var(--color-error);cursor:pointer;font-size:1rem;padding:.2rem .4rem; }
 .items-add-panel { margin-top:.5rem; }
 .items-add-panel__fieldset { border:1px solid var(--color-border);border-radius:.5rem;padding:var(--space-md); }
@@ -484,7 +517,8 @@ export async function mountItems(container, categoryFilter) {
         sealed,
         async id => { await removeItem(id); playClick(); mountItems(container, categoryFilter); },
         async (id, name) => { await updateItem(id, { name }); mountItems(container, categoryFilter); },
-        async (id, cat) => { await updateItem(id, { category: cat }); mountItems(container, categoryFilter); }
+        async (id, cat) => { await updateItem(id, { category: cat }); mountItems(container, categoryFilter); },
+        async (id, essential) => { await updateItem(id, { essential }); mountItems(container, categoryFilter); }
       );
       list.appendChild(card);
     }

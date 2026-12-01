@@ -16,25 +16,19 @@ const READYGOV_URL = 'https://www.ready.gov/financial-preparedness';
 const READYGOV_KIT_URL = 'https://www.ready.gov/kit';
 
 function countEssentials(items) {
-  // Essential items are those NOT in custom groups
-  const essentialCats = new Set(
-    CHECKLIST_DATA.filter(c => !c.isCustom).map(c => c.id)
-  );
-  const covered = new Set();
-  for (const it of items) {
-    if (essentialCats.has(it.category)) covered.add(it.category);
-  }
-  // 12 essentials = items (not categories)
-  // Track which individual checklist items are covered
+  // Count how many individual essentials (checklist sub-items) are covered.
+  // An essential is covered when at least one store item has matching category
+  // and essential fields.  Items without an essential field are ignored for
+  // progress counting (they still appear in the category panel).
   let n = 0;
   for (const cat of CHECKLIST_DATA) {
     if (cat.isCustom) continue;
-    for (const item of cat.items) {
-      const hasItem = items.some(i => i.category === cat.id);
-      if (hasItem) n++;
+    for (const ess of cat.items) {
+      const covered = items.some(i => i.category === cat.id && i.essential === ess.id);
+      if (covered) n++;
     }
   }
-  return Math.min(12, n);
+  return n;
 }
 
 function totalEssentials() {
@@ -88,6 +82,7 @@ export async function mountChecklist(container) {
 .checklist-items-list .check { font-size:1rem; }
 .checklist-items-list .item-desc { font-size:.88rem;color:var(--color-text-secondary); }
 .checklist-group--collapsed .checklist-group__body { display:none; }
+.item-names { font-size:.8rem;color:var(--color-text-secondary);margin-top:.15rem;font-style:italic; }
     `;
     document.head.appendChild(s);
   }
@@ -151,7 +146,10 @@ export async function mountChecklist(container) {
 
   for (const cat of CHECKLIST_DATA) {
     const catItems = items.filter(i => i.category === cat.id);
-    const nCovered = catItems.length;
+    // How many essentials in this category have at least one item covering them
+    const coveredEssentials = cat.items.filter(ess =>
+      catItems.some(i => i.essential === ess.id)
+    ).length;
 
     const group = document.createElement('div');
     group.className = 'checklist-group';
@@ -167,9 +165,9 @@ export async function mountChecklist(container) {
       <span class="checklist-group__title">${esc(cat.title)}</span>
       <span style="display:flex;gap:.4rem;align-items:center;">
         ${cat.isCustom ? `<span class="checklist-group__custom-badge">Our suggestion</span>` : ''}
-        <span class="checklist-group__badge ${nCovered === 0 ? 'checklist-group__badge--empty' : ''}"
-              aria-label="${nCovered} of ${cat.items.length} items added">
-          ${nCovered}/${cat.items.length}
+        <span class="checklist-group__badge ${coveredEssentials === 0 ? 'checklist-group__badge--empty' : ''}"
+              aria-label="${coveredEssentials} of ${cat.items.length} essentials covered">
+          ${coveredEssentials}/${cat.items.length}
         </span>
       </span>
     `;
@@ -182,13 +180,16 @@ export async function mountChecklist(container) {
     const ul = document.createElement('ul');
     ul.className = 'checklist-items-list';
     for (const checkItem of cat.items) {
-      const hasIt = items.some(i => i.category === cat.id);
+      // Items that tick this specific essential
+      const coveringItems = catItems.filter(i => i.essential === checkItem.id);
+      const hasIt = coveringItems.length > 0;
       const li = document.createElement('li');
       li.innerHTML = `
         <span class="check" aria-hidden="true">${hasIt ? '✅' : '☐'}</span>
         <div>
           <div>${esc(checkItem.title)}</div>
           <div class="item-desc">${esc(checkItem.description)}</div>
+          ${hasIt ? `<div class="item-names">${coveringItems.map(i => esc(i.name)).join(', ')}</div>` : ''}
         </div>
       `;
       ul.appendChild(li);
