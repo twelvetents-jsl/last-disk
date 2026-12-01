@@ -1,170 +1,86 @@
 # LAST DISK
 
-The floppy disk died, but its ghost still sits in every save icon. LAST DISK gives it a body again: a real 1.44 MB disk that holds the papers you would need if the house burned down tonight, encrypted, and openable in any browser.
+The floppy disk died, but its ghost still sits in every save icon. LAST DISK gives it a body again: a real 1.44 MB disk that holds the papers you would need if the house burned down tonight, encrypted, and openable in any modern browser.
 
-## What It Is
+Live: https://taesa-7154.github.io/last-disk/?demo=1 (a sealed sample disk; its demo-only passphrase, `demo`, is shown on the screen).
 
-LAST DISK is a web application that creates genuine FAT12 1.44 MB floppy disk images containing encrypted emergency documents. Each disk is sealed with a passphrase, can be exported as a self-opening HTML file or FAT12 image, and opens in any modern browser without requiring an account, app, or network.
+## What it is
 
-The capacity constraint (1,474,560 bytes exactly) becomes a feature: it forces curation. You pick only what you would grab if evacuating today.
+A web app that packs the documents you would grab in a fire or a flood into one encrypted disk that is never larger than a 3.5-inch high-density floppy: 1,474,560 bytes, 2,880 sectors. It exports two files:
 
-## Who It's For
+- `LASTDISK.HTM`: one self-contained page that opens offline and asks for the passphrase.
+- `LASTDISK.IMG`: a genuine FAT12 floppy image holding that page and a plain `README.TXT`.
 
-- Households in wildfire, flood, or storm areas preparing a go-bag
-- Adult children organizing an aging parent's essential papers
-- Renters and people who move often and keep documents scattered across apps
+The size limit is the point: it makes you keep only the essentials, and a file that small fits in four places at once (email, a relative's phone, a USB key in the go-bag, a cloud drive).
 
-## How to Run
+## Using it
+
+1. **Insert a disk:** write the family name on the label and choose a passphrase (four or more random words are suggested).
+2. **Checklist:** fifteen essentials from Ready.gov's financial-preparedness list in four groups, plus two groups of our own (a household plan and a property inventory), labelled as our suggestions. An import ticks the next essential in its group.
+3. **Add items:** pages go in as greyscale photocopies (long edge ≥ 1,600 px) or colour photos (≥ 1,024 px). Each import shows its size before and after fitting; anything that does not fit is refused with the space it would need.
+4. **Seal:** the write-protect tab closes and the disk is encrypted. There is no recovery.
+5. **Export:** download `LASTDISK.HTM` and `LASTDISK.IMG`, and note where each copy is kept.
+6. **Drill:** once a year, open an exported copy the way a stranger would; every item's SHA-256 is checked and the drill date goes on the label.
+7. **Format:** a typed confirmation wipes the working copy on this device. Exported files are not touched.
+8. **Open a disk:** if a phone preview will not run the exported page, this page opens an `.HTM` or `.IMG` offline in the browser.
+
+## Security design
+
+From `.kiro/steering/security.md`, which every Kiro session loaded:
+
+- **Cipher:** AES-GCM-256 through WebCrypto; the container header is the additional authenticated data, so changing any header byte makes the disk refuse to open.
+- **Key:** PBKDF2-HMAC-SHA256 at 600,000 iterations (OWASP Password Storage Cheat Sheet); counts outside 600,000–10,000,000 are rejected before key derivation.
+- **Randomness:** a fresh 16-byte salt and 12-byte IV for every seal, from `crypto.getRandomValues()`.
+- **No recovery, no network, no accounts.** The working copy in IndexedDB is encrypted the same way as the export.
+
+## Disk geometry
+
+- 1,474,560 bytes = 2,880 sectors × 512 bytes; 80 tracks, 2 sides, 18 sectors per track
+- boot sector 1, two FATs of 9 sectors, root directory 14 sectors (224 entries), data area 2,847 sectors
+- the ⓘ button on the disk shows the budget: filesystem, viewer, encoding overhead and what is left for documents
+
+## Run and test
 
 ```bash
-# Install dependencies
 npm install
-
-# Run tests
-npm test
-
-# Start development server (not implemented in this version)
-npm run serve
-
-# Build viewer template
-npm run build:viewer
-
-# Check viewer size (must stay under 24 KB)
-npm run check
+npm test               # 175 tests (node:test), 13 of them fast-check properties
+npm run check          # the offline viewer stays under 24 KB (now 11.6 KB)
+npm run build:viewer   # rebuild the viewer template after editing viewer/
+node scripts/build-demo-image.mjs test/out/LASTDISK.IMG   # sample disk through the app's export path
 ```
 
-## How to Use (When Finished)
+Serve the repository root with any static file server and open `index.html` (`?demo=1` loads the sample disk).
 
-1. Open the app in a web browser
-2. Add or upload documents to the checklist categories
-3. Enter a passphrase (12+ characters recommended)
-4. Seal the disk and export
-5. Share the `.HTM` file or `.IMG` image — it works offline and anywhere
+The GitHub Actions workflow `verify-image.yml` builds the sample image and checks it with tools we did not write: `fsck.fat -n`, `mdir`, `mcopy`, then `cmp` against the files the builder wrote, and it opens the copied page with the clean-room opener in `tools/clean-room-opener/` (every item's SHA-256 verified).
 
-To open a sealed disk:
-1. Open `LASTDISK.HTM` in any browser
-2. Enter your passphrase
-3. All documents are verified with SHA-256
+## Properties
 
-## Security Design
+The design (`.kiro/specs/last-disk/design.md`) names thirteen properties. L1–L8 run as fast-check properties: the crypto properties L1–L4 (seal round-trip and how opening fails), L5 container round-trip, L6 FAT12 round-trip (files read back byte-identical through the FAT chain, image exactly 1,474,560 bytes), L7 FAT copies and cluster chains, L8 8.3 names. L9–L13 (budget, fit plan, downgrade rejected, clean-room agreement, locked reload) are example tests.
 
-LAST DISK uses **WebCrypto only**:
-- **KDF:** PBKDF2-HMAC-SHA256 with 600,000 iterations (OWASP Password Storage Cheat Sheet)
-- **Cipher:** AES-256-GCM with fresh salt and IV per seal
-- **Randomness:** `crypto.getRandomValues()` only
-- **No passphrase recovery:** If you forget it, the disk is sealed forever
-- **No network:** Everything runs offline in the browser
-
-The exported file contains:
-- **Viewer:** Self-opening HTML with embedded JavaScript (< 24 KB)
-- **Data:** Base64-encoded LDSK v1 container with encrypted archive and SHA-256-verified manifest
-- **Image:** Genuine FAT12 1.44 MB floppy image (`LASTDISK.IMG`) that can be written to actual floppy disk
-
-## Disk Geometry
-
-- **Total:** 1,474,560 bytes (2,880 sectors × 512 bytes)
-- **Boot:** 1 sector
-- **FATs:** 2 × 9 sectors (18 total)
-- **Root directory:** 14 sectors (224 entries)
-- **Data area:** 2,847 sectors
-- **Files:** `LASTDISK.HTM` + `README.TXT`
-
-Usable budget for documents is computed by `src/lib/geometry.js` and shown as a breakdown in the UI:
-- Filesystem overhead
-- Viewer + HTML wrapper size
-- Container overhead (encryption header + manifest + AES-GCM tag)
-- Base64 encoding (25% penalty when embedding in HTML)
-
-## Architecture
+## Repository
 
 ```
-/index.html, /styles/app.css    Entry point and design tokens
-/src/main.js                    Routing and app bootstrap
-/src/lib/
-  crypto.js                     PBKDF2, AES-GCM, OpenError
-  container.js                  LDSK v1 pack/unpack with SHA-256 manifest
-  fat12.js                      Format, writeFiles, readFiles, 8.3 names
-  geometry.js                   Budget calculations
-  fit.js                        Image scale/quality search (pure logic)
-  checklist.js                  Ready.gov categories and progress
-  strength.js                   Passphrase entropy estimation (advisory)
-/src/store.js                   IndexedDB for encrypted working set
-/src/ui/
-  export.js                     Export disk to HTM, IMG, README
-  floppy.js                     SVG visualization
-  items.js, seal.js, drill.js   UI stubs
-  sound.js                      Optional drive sounds (off by default)
-/viewer/
-  viewer.html                   Self-opening template
-  viewer.js                     Decrypt and verify (embedded in exports)
-/scripts/
-  gate.mjs                      Cross-platform test/build runner
-  build-viewer.mjs              Inline viewer.js into template
-  check-viewer-size.mjs         Enforce 24 KB limit
-  check-test-only.mjs           Verify test modules stay in /test
-/test/                          120 tests covering all modules
+.kiro/                 steering (security.md is the format), spec, agents, hooks, gate log
+index.html, styles/    entry point
+src/lib/               crypto, container, fat12, geometry, fit, checklist, strength, base64, htm-container
+src/ui/                floppy (disk screen), checklist-ui, items, seal, export, drill, open-disk, demo, sound
+src/store.js           encrypted working copy in IndexedDB
+viewer/                the self-opening page embedded in every export
+tools/clean-room-opener/   a second opener written from security.md alone, and SPEC_GAPS.md
+scripts/               gate, viewer build and size check, demo image
+test/                  175 tests
 ```
 
-## Properties Verified
+## Tested browsers
 
-- **L1–L4:** Encryption (PBKDF2, AES-GCM, AAD, iteration bounds, randomness)
-- **L5:** Container format and SHA-256 verification
-- **L6–L8:** FAT12 filesystem (boot sector, BPB fields, file I/O)
-- **L9:** Disk geometry and budget breakdown
-- **L10:** Image fit logic (scale/quality search)
-- **L11:** Downgrade attack prevention (iteration bounds enforcement)
-- **L12:** Format independence (specification complete enough for clean-room opener)
-
-## Testing
-
-```bash
-npm test
-```
-
-Runs 120 tests covering:
-- Cryptographic round-trips and error handling
-- Filesystem operations and FAT12 layout
-- Archive packing and SHA-256 verification
-- Budget calculations
-- Passphrase strength estimation
-- Viewer template size
-- Security properties (downgrade rejection, iteration bounds, etc.)
-
-All tests use `fast-check` for property-based fuzzing where appropriate.
-
-## Security Review
-
-Security-critical files (`src/lib/crypto.js`, `src/lib/container.js`, `viewer/viewer.js`) have been audited by the `security-reviewer` agent and findings documented in `.kiro/specs/last-disk/security-review.md`.
-
-Key assurances:
-- No custom cryptography
-- No plaintext in `localStorage` or `IndexedDB`
-- No network requests
-- No passphrase logging or exposure
-- WebCrypto-only implementation
-- Iteration bounds enforced (600,000–10,000,000)
-- All-or-nothing decryption with generic error message
-
-## License
-
-[TODO: Add appropriate license]
+Microsoft Edge (Chromium) on Windows. Other browsers have not been tested yet. The `.IMG` passes `fsck.fat` and mtools but has not been written to a physical floppy.
 
 ## References
 
-- Ready.gov Financial Preparedness: https://www.ready.gov/financial-preparedness
+- Ready.gov, Financial Preparedness: https://www.ready.gov/financial-preparedness
+- Ready.gov, Build a Kit: https://www.ready.gov/kit
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
-- WebCrypto API: https://www.w3.org/TR/WebCryptoAPI/
 
-## Development Status
+## License
 
-This is a working prototype with:
-- ✅ All cryptographic libraries and tests
-- ✅ Filesystem implementation (FAT12)
-- ✅ Container format (LDSK v1)
-- ✅ Viewer template (< 24 KB)
-- ✅ Export module
-- ⚠️ UI modules (stubbed, ready for implementation)
-- ⚠️ CI/CD pipeline (not implemented)
-- ⚠️ Demo data generator (not implemented)
-
-All 120 core tests pass. Ready for UI development and deployment.
+MIT (see `LICENSE`).

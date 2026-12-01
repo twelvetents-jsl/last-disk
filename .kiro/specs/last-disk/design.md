@@ -14,7 +14,7 @@ items (UI) ─▶ fit.js plan ─▶ canvas encode ─▶ working set (IndexedDB
 - `container.js`: `pack(items) → bytes`, `unpack(bytes) → items` (verifies sha256), `encodeLdsk/decodeLdsk` header helpers, `sha256(bytes)`.
 - `fat12.js`: `format() → Uint8Array(1474560)` with a BPB (OEM `LASTDISK`, media 0xF0, 18 sectors/track, 2 heads, volume label `LAST DISK  `). Also `writeFiles(img, [{name, bytes, date}])` (8.3 names, root directory entries, FAT12 12-bit chains, both FAT copies identical), `readFiles(img) → [{name, bytes}]` and `to83(name)`.
 - `fit.js`: `plan(original {w, h, bytes}, targetBytes, sizeOf(scale, q) → bytes) → {scale, q, bytes} | {fail, minBytes}`. It searches scales [1, 0.8, 0.64, 0.5…] down to the floor, and quality [0.92…0.5] by binary search per scale. It returns the largest scale that fits, and the highest quality at that scale.
-- `checklist.js`: categories, 12 essentials, progress.
+- `checklist.js`: categories, 15 essentials, progress.
 - `strength.js`: `estimate(pass) → { bits, label }`, using length × log2(pool) with a penalty for repeats and a bonus for four or more words.
 
 ## Viewer

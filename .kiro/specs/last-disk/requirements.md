@@ -17,9 +17,9 @@ Glossary: *item* = one document (image, PDF or text note). *Seal* = encrypt the 
 ### Requirement 2 — Checklist
 **User Story:** As a user, I want a guided list, so that I know what to put on the disk.
 #### Acceptance Criteria
-1. THE system SHALL show the twelve essentials listed in product.md pillar 4, in Ready.gov's four groups, plus "our addition" (text property inventory, household plan) labelled as not from Ready.gov.
+1. THE system SHALL show the fifteen essentials listed in product.md pillar 4, in Ready.gov's four groups, plus "our addition" (text property inventory, household plan) labelled as not from Ready.gov.
 2. THE system SHALL cite Ready.gov (Build a Kit and Financial Preparedness pages) with links as the basis of the checklist.
-3. WHEN an item is added under a suggestion THEN that suggestion SHALL be ticked, and the overall progress SHALL show "n of 12 essentials".
+3. WHEN an item is added under a suggestion THEN that suggestion SHALL be ticked, and the overall progress SHALL show "n of 15 essentials".
 
 ### Requirement 3 — Adding items
 **User Story:** As a user, I want to photograph or import documents and type short notes, so that everything fits in one place.

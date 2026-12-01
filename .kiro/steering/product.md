@@ -30,12 +30,12 @@ In twenty minutes, a household has one small encrypted disk image that holds the
 1. **The constraint is the feature.** The capacity meter shows the real geometry: sectors, filesystem overhead, viewer size and encoding overhead. It never shows a rounded marketing number.
 2. **Open anywhere, forever-ish.** The exported file is plain HTML with its own small viewer. It needs no app, no account and no network, only a browser with WebCrypto.
 3. **Security without theatre.** WebCrypto only, standard algorithms only, parameters from the OWASP Password Storage Cheat Sheet and a 96-bit random IV for AES-GCM (see `security.md`). No custom crypto. No passphrase recovery, and the UI says so plainly.
-4. **Guided, not blank.** Twelve essentials taken from Ready.gov's financial-preparedness list (https://www.ready.gov/financial-preparedness), grouped the way Ready.gov groups them, plus one group of our own:
+4. **Guided, not blank.** Fifteen essentials taken from Ready.gov's financial-preparedness list (https://www.ready.gov/financial-preparedness), grouped the way Ready.gov groups them, plus two groups of our own:
    - *Household identification:* (1) photo ID for each household member, (2) birth certificates, (3) Social Security card or national ID record.
    - *Financial and legal:* (4) housing payments (lease or mortgage statement), (5) insurance policies, (6) sources of income, (7) latest tax statement.
    - *Medical:* (8) physician information, (9) copies of health insurance cards, (10) immunization records, (11) medications.
-   - *Household contacts:* (12) banking institutions, insurance agents, health professionals and service providers.
-   - *Our addition, not from Ready.gov:* a property inventory written as text (room by room, no photos) and a household plan (meeting place, who picks up whom). The UI labels these as our suggestions.
+   - *Household contacts:* (12) banking institutions, (13) insurance agents, (14) health professionals, (15) service providers.
+   - *Our addition, not from Ready.gov:* a household plan (meeting place, who picks up whom, an out-of-area contact) and a property inventory written as text (room by room, no photos). The UI labels these as our suggestions.
 5. **Practise the emergency.** A drill re-opens the exported file as a stranger would and confirms every item decrypts.
 6. **Nothing leaves the device.** No server, no telemetry. Data at rest in the app is encrypted the same way as the export.
 7. **Verified, not self-certified.** The floppy image is checked by tools we did not write: `fsck.fat` and `mtools` run in CI on every push. If a browser cannot run the `.HTM` (some phone file previews will not run scripts), the hosted app has an **Open a disk** page that opens any `.HTM` or `.IMG` locally. The README publishes the tested browser matrix, and only what was actually tested.
