@@ -515,29 +515,27 @@ export async function mountItems(container, categoryFilter) {
       const card = buildItemCard(
         item,
         sealed,
-        async id => { await removeItem(id); playClick(); mountItems(container, categoryFilter); },
-        async (id, name) => { await updateItem(id, { name }); mountItems(container, categoryFilter); },
-        async (id, cat) => { await updateItem(id, { category: cat }); mountItems(container, categoryFilter); },
-        async (id, essential) => { await updateItem(id, { essential }); mountItems(container, categoryFilter); }
+        async id => { await removeItem(id); playClick(); },
+        async (id, name) => { await updateItem(id, { name }); },
+        async (id, cat) => { await updateItem(id, { category: cat }); },
+        async (id, essential) => { await updateItem(id, { essential }); }
       );
       list.appendChild(card);
     }
   }
   wrap.appendChild(list);
 
-  // Drag reorder (not in category-only view — IDs may be a subset)
   if (!sealed && !categoryFilter) {
     setupDragReorder(
       list,
       () => Array.from(list.querySelectorAll('.item-card')).map(c => c.dataset.id),
-      async ids => { await reorderItems(ids); mountItems(container, categoryFilter); }
+      async ids => { await reorderItems(ids); }
     );
   }
 
-  // Add panel
+  // Add panel — onAdd only needs to persist; the subscription triggers the re-render.
   const addPanel = buildAddPanel(sealed, async item => {
     await addItem(item);
-    mountItems(container, categoryFilter);
   }, items);
   wrap.appendChild(addPanel);
 
