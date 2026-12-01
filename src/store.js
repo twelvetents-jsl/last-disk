@@ -35,7 +35,10 @@ export function subscribe(fn) {
 }
 
 function _notify() {
-  _listeners.forEach(fn => fn());
+  // Snapshot: listeners may be removed or added while a subscriber runs
+  // (a re-mount re-subscribes). Without the snapshot, a listener added
+  // during this loop would itself be called, chaining re-renders.
+  for (const fn of [..._listeners]) fn();
 }
 
 // ── IndexedDB helpers ──────────────────────────────────────────────────────

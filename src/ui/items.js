@@ -505,7 +505,9 @@ export async function mountItems(container, categoryFilter) {
 
   container.appendChild(wrap);
 
-  // Live reload on store changes
-  const unsub = subscribe(() => mountItems(container, categoryFilter));
-  container.addEventListener('items:unmount', () => unsub(), { once: true });
+  // Live reload on store changes — register at most once per container.
+  if (container._itemsUnsub) {
+    container._itemsUnsub();
+  }
+  container._itemsUnsub = subscribe(() => mountItems(container, categoryFilter));
 }

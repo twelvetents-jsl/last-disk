@@ -508,7 +508,11 @@ export async function mountFloppy(container) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPopover(); }
   });
 
-  // Live-refresh on store changes
-  const unsub = subscribe(() => mountFloppy(container));
-  container.addEventListener('floppy:unmount', () => unsub(), { once: true });
+  // Live-refresh on store changes — register at most once per container.
+  // We store the unsubscribe handle on the container so a re-render can
+  // tear it down before creating a new one.
+  if (container._floppyUnsub) {
+    container._floppyUnsub();
+  }
+  container._floppyUnsub = subscribe(() => mountFloppy(container));
 }

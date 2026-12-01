@@ -104,6 +104,9 @@ function render(route) {
   _currentRoute = route;
   const { main } = getChrome();
   markNav(route);
+  // Cancel any live subscriptions from the previous screen before clearing.
+  if (main._floppyUnsub) { main._floppyUnsub(); main._floppyUnsub = null; }
+  if (main._itemsUnsub)  { main._itemsUnsub();  main._itemsUnsub  = null; }
   main.innerHTML = '';
   MOUNTERS[route](main);
   main.focus({ preventScroll: true });
