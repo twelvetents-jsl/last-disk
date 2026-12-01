@@ -318,9 +318,37 @@ export async function formatDisk() {
   _notify();
 }
 
+// ── Demo mode (in-memory only, no IDB, no PBKDF2) ────────────────────────
+
+let _demoMeta = null;
+let _demoItems = null;
+
+/**
+ * Load a synthetic demo state without touching IndexedDB or doing PBKDF2.
+ * Called by demo.js before routing to #disk so mountFloppy sees real data.
+ */
+export function loadDemoState(meta, items) {
+  _demoMeta  = meta;
+  _demoItems = items;
+  _notify();
+}
+
+export function clearDemoState() {
+  _demoMeta  = null;
+  _demoItems = null;
+}
+
 // ── Convenience getState snapshot ─────────────────────────────────────────
 
 export async function getState() {
+  // Demo mode: return synthetic state without touching IDB
+  if (_demoMeta !== null) {
+    return {
+      unlocked: true,
+      meta: _demoMeta,
+      items: _demoItems || [],
+    };
+  }
   const [meta, items] = await Promise.all([getMeta(), getItems()]);
   return {
     unlocked: isUnlocked(),
