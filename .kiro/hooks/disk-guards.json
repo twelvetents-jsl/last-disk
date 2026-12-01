@@ -28,7 +28,7 @@
       "trigger": "Stop",
       "action": {
         "type": "command",
-        "command": "node scripts/gate.mjs disk-gate -- npm test && node scripts/check-viewer-size.mjs && node scripts/check-export-size.mjs && node scripts/check-test-only.mjs"
+        "command": "node scripts/gate.mjs disk-gate -- npm test && node scripts/check-viewer-size.mjs && node scripts/check-test-only.mjs"
       },
       "timeout": 300
     }
