@@ -13,6 +13,7 @@ import { seal } from '../lib/crypto.js';
 import { pack } from '../lib/container.js';
 import { VIEWER_TEMPLATE } from '../generated/viewer-template.js';
 import { navigate } from '../main.js';
+import { bytesToBase64 } from '../lib/base64.js';
 
 const DEMO_PASSPHRASE = 'demo';
 
@@ -35,11 +36,7 @@ async function generateDemoDisk() {
   const container = await seal(archive, DEMO_PASSPHRASE);
 
   // Create base64 container for viewer
-  let base64Container = '';
-  const CH = 0x8000;
-  for (let i = 0; i < container.length; i += CH) {
-    base64Container += btoa(String.fromCharCode(...container.subarray(i, i + CH)));
-  }
+  const base64Container = bytesToBase64(container);
 
   // Create label
   const label = {

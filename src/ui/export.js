@@ -13,6 +13,7 @@ import { VIEWER_TEMPLATE } from '../generated/viewer-template.js';
 import { getState, updateMeta, lock, unlock, isUnlocked, subscribe } from '../store.js';
 import { playSeek, playClick } from './sound.js';
 import { navigate } from '../main.js';
+import { bytesToBase64 } from '../lib/base64.js';
 
 // ── Pure helpers (tested in test/ui/export.test.js) ──────────────────────
 
@@ -30,11 +31,7 @@ export async function exportDisk(params) {
   const container = await seal(archive, passphrase);
 
   // Base64 without btoa spread limits (chunked)
-  let base64Container = '';
-  const CH = 0x8000;
-  for (let i = 0; i < container.length; i += CH) {
-    base64Container += btoa(String.fromCharCode(...container.subarray(i, i + CH)));
-  }
+  const base64Container = bytesToBase64(container);
 
   const label = createLabel(familyName, labelMeta);
   const htm = createHTM(base64Container, label, viewerTemplate || VIEWER_TEMPLATE);

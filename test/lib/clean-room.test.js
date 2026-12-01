@@ -22,6 +22,7 @@ import { sealWith } from '../../src/lib/crypto.js';
 import { pack } from '../../src/lib/container.js';
 import { format, writeFiles } from '../../src/lib/fat12.js';
 import { VIEWER_TEMPLATE } from '../../src/generated/viewer-template.js';
+import { bytesToBase64 } from '../../src/lib/base64.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEST_OUT_DIR = path.join(__dirname, '..', 'out');
@@ -69,11 +70,7 @@ test('clean-room', async (t) => {
     // === STEP 2: Create HTM and IMG exports ===
 
     // Convert container to base64
-    let base64Container = '';
-    const CH = 0x8000;
-    for (let i = 0; i < container.length; i += CH) {
-      base64Container += btoa(String.fromCharCode(...container.subarray(i, i + CH)));
-    }
+    const base64Container = bytesToBase64(container);
 
     // Create label
     const dateStr = new Date().toISOString().split('T')[0];

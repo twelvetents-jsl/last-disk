@@ -16,6 +16,7 @@ import { pack } from '../src/lib/container.js';
 import { buildDemoItems } from './gen-demo.mjs';
 import { writeFileSync } from 'fs';
 import { resolve } from 'path';
+import { bytesToBase64 } from '../src/lib/base64.js';
 
 const DEMO_PASSPHRASE = 'demo';
 
@@ -36,11 +37,7 @@ async function buildDemoImage(outputPath) {
   const container = await seal(archive, DEMO_PASSPHRASE);
 
   // Create base64 container for viewer
-  let base64Container = '';
-  const CH = 0x8000;
-  for (let i = 0; i < container.length; i += CH) {
-    base64Container += btoa(String.fromCharCode(...container.subarray(i, i + CH)));
-  }
+  const base64Container = bytesToBase64(container);
 
   // Create label
   const label = {
