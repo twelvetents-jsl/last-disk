@@ -8,6 +8,7 @@
 import { open } from '../lib/crypto.js';
 import { unpack } from '../lib/container.js';
 import { readFiles } from '../lib/fat12.js';
+import { extractContainerFromHtm } from '../lib/htm-container.js';
 
 const GENERIC_ERROR = 'Wrong passphrase or damaged disk.';
 
@@ -26,12 +27,7 @@ function base64Decode(b64) {
 }
 
 export function extractFromHTM(bytes) {
-  const html = new TextDecoder().decode(bytes);
-  let m = html.match(/<script[^>]+id="ldsk"[^>]*>([A-Za-z0-9+/=\s]+)<\/script>/i);
-  if (m) return base64Decode(m[1].replace(/\s/g, ''));
-  m = html.match(/<!--\s*LDSK:([A-Za-z0-9+/=]+)\s*-->/);
-  if (m) return base64Decode(m[1]);
-  return null;
+  return extractContainerFromHtm(bytes);
 }
 
 export function extractFromIMG(bytes) {

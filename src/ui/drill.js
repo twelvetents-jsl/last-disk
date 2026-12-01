@@ -12,24 +12,14 @@ import { readFiles } from '../lib/fat12.js';
 import { formatDisk, updateMeta, getState, subscribe } from '../store.js';
 import { playSeek, playClick } from './sound.js';
 import { navigate } from '../main.js';
+import { extractContainerFromHtm } from '../lib/htm-container.js';
 
 const GENERIC_ERROR = 'Wrong passphrase or damaged disk.';
 
 // ── Extract LDSK bytes from an HTM or IMG file ────────────────────────────
 
 function extractFromHTM(bytes) {
-  const html = new TextDecoder().decode(bytes);
-  // The viewer template places the LDSK blob inside:
-  //   <script type="application/octet-stream" id="ldsk">BASE64</script>
-  // or in older exports as a <!-- LDSK:BASE64 --> comment.
-  let match = html.match(/<script[^>]+id="ldsk"[^>]*>([A-Za-z0-9+/=\s]+)<\/script>/i);
-  if (match) return base64Decode(match[1].replace(/\s/g, ''));
-  match = html.match(/<!--LDSK:([A-Za-z0-9+/=]+)-->/);
-  if (match) return base64Decode(match[1]);
-  // Try the <!-- LDSK:… --> comment form used in export.js
-  match = html.match(/<!--\s*LDSK:([A-Za-z0-9+/=]+)\s*-->/);
-  if (match) return base64Decode(match[1]);
-  return null;
+  return extractContainerFromHtm(bytes);
 }
 
 function base64Decode(b64) {
