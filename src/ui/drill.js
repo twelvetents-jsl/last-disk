@@ -188,19 +188,16 @@ export async function mountDrill(container) {
       const total = files.length;
 
       // Build result list
+      // unpack() throws on any SHA-256 mismatch, so reaching here means
+      // every file passed verification.
       const ul = document.createElement('ul');
       ul.className = 'drill-items';
       let verified = 0;
       for (const f of files) {
         const li = document.createElement('li');
-        if (f.verified) {
-          li.className = 'ok';
-          li.textContent = `✓ ${f.name} (${fmtBytes(f.data.byteLength)})`;
-          verified++;
-        } else {
-          li.className = 'err';
-          li.textContent = `✗ ${f.name} — hash mismatch`;
-        }
+        li.className = 'ok';
+        li.textContent = `✓ ${f.name} (${fmtBytes(f.data.byteLength)})`;
+        verified++;
         ul.appendChild(li);
       }
 

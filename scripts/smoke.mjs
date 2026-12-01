@@ -1,204 +1,205 @@
 #!/usr/bin/env node
 /**
  * scripts/smoke.mjs
- * 
- * Browser smoke test with Playwright
- * - Starts a local static server
- * - Opens index.html and index.html?demo=1 with Chromium
- * - Checks for console errors, page errors, failed requests
- * - In demo mode: visits every screen, runs drill on demo disk
- * - Saves screenshots to test/out/screens/<screen>.png
+ *
+ * Browser smoke test using Playwright.
+ *   - Requires CHROME_PATH to be set; skips with a clear message otherwise.
+ *   - Opens index.html?demo=1 and waits for the demo disk to load.
+ *   - Downloads the sealed demo disk (.HTM).
+ *   - Runs the drill with the passphrase shown on the demo screen ("demo").
+ *   - Asserts "n of n items opened".
+ *   - Saves screenshots to test/out/screens/.
  */
 
 import { chromium } from 'playwright-core';
-import { spawn } from 'child_process';
-import { mkdirSync, existsSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { spawn }     from 'child_process';
+import { mkdirSync, writeFileSync, existsSync } from 'fs';
+import { join }      from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = new URL('.', import.meta.url).pathname;
 const root = join(__dirname, '..');
 const screenshotDir = join(root, 'test', 'out', 'screens');
-
-// Ensure screenshot directory exists
 mkdirSync(screenshotDir, { recursive: true });
 
-let server = null;
-let browser = null;
+// ── Skip if no Chrome ─────────────────────────────────────────────────────
 
-/**
- * Start a simple HTTP server
- */
+const chromePath = process.env.CHROME_PATH;
+if (!chromePath) {
+  console.log('⏭  CHROME_PATH is not set — smoke test skipped.');
+  console.log('   Set CHROME_PATH to a Chromium/Chrome executable to run this test.');
+  process.exit(0);
+}
+if (!existsSync(chromePath)) {
+  console.error(`❌ CHROME_PATH="${chromePath}" does not exist.`);
+  process.exit(1);
+}
+
+// Optional extra library path for the browser process (e.g. libnss3/libnspr4
+// that the system may not ship). Set SMOKE_LD_LIBRARY_PATH, or fall back to
+// /home/fits/pwlibs when present.
+const extraLibPath =
+  process.env.SMOKE_LD_LIBRARY_PATH ||
+  (existsSync('/home/fits/pwlibs/root/usr/lib/x86_64-linux-gnu')
+    ? '/home/fits/pwlibs/root/usr/lib/x86_64-linux-gnu'
+    : null);
+
+// ── HTTP server ───────────────────────────────────────────────────────────
+
 function startServer() {
   return new Promise((resolve, reject) => {
-    // Use npx to run a simple HTTP server if available, otherwise use Node's built-in
     const proc = spawn('npx', ['http-server', '-p', '8080', '.', '--gzip'], {
       cwd: root,
       stdio: 'pipe',
       detached: false,
     });
-
-    proc.stdout.on('data', (data) => {
-      if (data.toString().includes('Hit CTRL-C to stop')) {
-        // Server is ready
-        setTimeout(() => resolve(proc), 500);
+    let ready = false;
+    const timer = setTimeout(() => {
+      if (!ready) reject(new Error('Server startup timeout'));
+    }, 10_000);
+    proc.stdout.on('data', data => {
+      if (!ready && data.toString().includes('Hit CTRL-C to stop')) {
+        ready = true;
+        clearTimeout(timer);
+        setTimeout(() => resolve(proc), 300);
       }
     });
-
-    proc.stderr.on('data', (data) => {
-      console.error(`Server error: ${data}`);
+    proc.stderr.on('data', data => {
+      if (!ready && data.toString().includes(':8080')) {
+        ready = true;
+        clearTimeout(timer);
+        setTimeout(() => resolve(proc), 300);
+      }
     });
-
-    proc.on('error', (err) => {
-      reject(err);
-    });
-
-    // Timeout if server doesn't start
-    setTimeout(() => reject(new Error('Server startup timeout')), 5000);
+    proc.on('error', err => { clearTimeout(timer); reject(err); });
   });
 }
 
-/**
- * Take a screenshot
- */
+// ── Helpers ───────────────────────────────────────────────────────────────
+
 async function screenshot(page, name) {
   const path = join(screenshotDir, `${name}.png`);
   await page.screenshot({ path });
   console.log(`  📸 ${name}`);
 }
 
-/**
- * Run smoke test on a URL
- */
-async function runSmokeTest(url, isDemo = false) {
-  console.log(`\n🔍 Testing ${url}`);
+// ── Main ──────────────────────────────────────────────────────────────────
 
-  const page = await browser.newPage();
+let server = null;
+let browser = null;
 
-  // Track errors
-  let errors = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      // Filter out known non-critical errors
-      if (!msg.text().includes('process is not defined') && !msg.text().includes('gen-demo')) {
-        errors.push(`Console error: ${msg.text()}`);
-      }
-    }
-  });
-
-  page.on('pageerror', (err) => {
-    // Filter out known non-critical errors
-    const msg = err.message || '';
-    if (!msg.includes('process is not defined') && !msg.includes('gen-demo')) {
-      errors.push(`Page error: ${msg}`);
-    }
-  });
-
-  page.on('requestfailed', (req) => {
-    // Ignore favicon and other optional resources
-    const url = req.url();
-    if (!url.includes('favicon') && !url.endsWith('.png')) {
-      errors.push(`Failed request: ${url} (${req.failure()?.errorText})`);
-    }
-  });
-
-  try {
-    // Set viewport
-    await page.setViewportSize({ width: 1600, height: 900 });
-
-    // Navigate to page
-    await page.goto(url, { waitUntil: 'networkidle' });
-
-    // Wait for app to initialize and render
-    await page.waitForSelector('#app > *', { timeout: 5000 }).catch(() => {
-      // If no children appear, check if at least the div exists
-    });
-
-    // Give app a moment to render
-    await page.waitForTimeout(1000);
-
-    if (isDemo) {
-      await screenshot(page, 'demo-disk');
-      
-      // Visit every screen by clicking navigation items
-      const screens = ['#disk', '#checklist', '#seal', '#export', '#drill'];
-      for (const screen of screens) {
-        try {
-          // Click navigation link if it exists
-          const link = page.locator(`a[href="${screen}"], button[data-nav="${screen.slice(1)}"]`);
-          if (await link.isVisible()) {
-            await link.click();
-            await page.waitForLoadState('networkidle');
-            await screenshot(page, `demo-${screen.slice(1)}`);
-          }
-        } catch (e) {
-          console.log(`    ⚠️  Could not navigate to ${screen}: ${e.message}`);
-        }
-      }
-
-      // Try to access drill screen and open demo disk
-      try {
-        // Navigate to drill
-        await page.goto(`${url.split('?')[0]}#drill`, { waitUntil: 'networkidle' });
-        await screenshot(page, 'drill-screen');
-      } catch (e) {
-        console.log(`    ⚠️  Could not access drill: ${e.message}`);
-      }
-    } else {
-      await screenshot(page, 'index');
-    }
-
-    // Report any errors
-    if (errors.length > 0) {
-      console.error(`\n⚠️  Warning: Some issues detected:`);
-      errors.forEach((e) => console.error(`  ${e}`));
-    }
-
-    console.log('✅ Smoke test passed');
-  } finally {
-    await page.close();
-  }
-}
-
-/**
- * Main
- */
 async function main() {
-  try {
-    console.log('🚀 Starting smoke test');
+  console.log('🚀 Starting smoke test');
 
-    // Find Chrome path
-    const chromePath = process.env.CHROME_PATH || undefined;
+  console.log('📡 Starting HTTP server…');
+  server = await startServer();
+  console.log('  ✓ Server on http://localhost:8080');
 
-    // Start server
-    console.log('📡 Starting HTTP server...');
-    server = await startServer();
-    console.log('✓ Server running on http://localhost:8080');
+  console.log('🌐 Launching browser…');
+  const launchEnv = extraLibPath
+    ? { ...process.env, LD_LIBRARY_PATH: extraLibPath }
+    : process.env;
+  browser = await chromium.launch({
+    executablePath: chromePath,
+    headless: true,
+    env: launchEnv,
+  });
+  console.log('  ✓ Browser launched');
 
-    // Launch browser
-    console.log('🌐 Launching browser...');
-    browser = await chromium.launch({ executablePath: chromePath });
-    console.log('✓ Browser launched');
+  const context = await browser.newContext({ acceptDownloads: true });
+  const page    = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Test normal mode
-    await runSmokeTest('http://localhost:8080/index.html');
+  // Track JS errors
+  const jsErrors = [];
+  page.on('pageerror', err => {
+    const msg = err.message || '';
+    if (!msg.includes('process is not defined')) jsErrors.push(msg);
+  });
 
-    // Note: Demo mode skipped for now as it requires gen-demo.mjs which is Node-only
-    // await runSmokeTest('http://localhost:8080/index.html?demo=1', true);
+  // ── 1. Load demo disk ─────────────────────────────────────────────────
 
-    console.log('\n🎉 All smoke tests passed!');
-  } catch (err) {
-    console.error(`\n❌ Smoke test failed: ${err.message}`);
-    process.exit(1);
-  } finally {
-    // Cleanup
-    if (browser) {
-      await browser.close();
-    }
-    if (server) {
-      server.kill();
-    }
+  console.log('\n📀 Loading demo disk…');
+  await page.goto('http://localhost:8080/index.html?demo=1', { waitUntil: 'networkidle' });
+
+  // Wait until at least one enabled button is visible (demo data loaded)
+  await page.waitForSelector('button:not([disabled])', { timeout: 15_000 });
+  await screenshot(page, 'demo-disk');
+  console.log('  ✓ Demo disk loaded');
+
+  // ── 2. Navigate to Sample Disk screen and download the HTM ────────────
+
+  console.log('\n💾 Downloading sealed demo disk…');
+
+  // Navigate to #demo where the download button lives
+  await page.goto('http://localhost:8080/index.html?demo=1#demo', { waitUntil: 'networkidle' });
+  await page.waitForSelector('button:not([disabled])', { timeout: 15_000 });
+  await screenshot(page, 'demo-screen');
+
+  // Click the primary download button and capture the downloaded file
+  const [ download ] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('button.primary').first().click(),
+  ]);
+
+  // Save to test/out/
+  const outDir = join(root, 'test', 'out');
+  mkdirSync(outDir, { recursive: true });
+  const htmPath = join(outDir, 'LASTDISK-smoke.HTM');
+  await download.saveAs(htmPath);
+  console.log(`  ✓ Downloaded → ${htmPath}`);
+
+  // ── 3. Run the drill ──────────────────────────────────────────────────
+
+  console.log('\n🔍 Running drill…');
+
+  await page.goto('http://localhost:8080/index.html?demo=1#drill', { waitUntil: 'networkidle' });
+  await page.waitForSelector('#drill-file', { timeout: 10_000 });
+  await screenshot(page, 'drill-screen');
+
+  // Upload the downloaded HTM file
+  await page.setInputFiles('#drill-file', htmPath);
+  console.log('  ✓ File selected');
+
+  // Enter the demo passphrase
+  await page.fill('#drill-pass', 'demo');
+
+  // Run the drill
+  await page.click('#drill-go');
+
+  // Wait for the result to appear
+  await page.waitForSelector('.drill-result', { timeout: 60_000 });
+  await screenshot(page, 'drill-result');
+
+  // Verify "n of n items opened"
+  const resultText = await page.locator('.drill-result').innerText();
+  console.log(`  Result: ${resultText.split('\n')[0].trim()}`);
+
+  const match = resultText.match(/(\d+)\s+of\s+(\d+)\s+items\s+opened/i);
+  if (!match) {
+    throw new Error(`Drill result did not match expected pattern. Got: ${resultText}`);
   }
+  const opened = parseInt(match[1], 10);
+  const total  = parseInt(match[2], 10);
+  if (opened !== total || total === 0) {
+    throw new Error(`Drill failed: ${opened} of ${total} items opened. Expected all items to open.`);
+  }
+  console.log(`  ✓ ${opened} of ${total} items opened`);
+
+  // ── 4. Report JS errors ───────────────────────────────────────────────
+
+  if (jsErrors.length > 0) {
+    console.warn('\n⚠️  JS errors during test:');
+    jsErrors.forEach(e => console.warn(`  ${e}`));
+  }
+
+  console.log('\n🎉 Smoke test passed!');
 }
 
-main();
+main().catch(err => {
+  console.error(`\n❌ Smoke test failed: ${err.message}`);
+  process.exit(1);
+}).finally(async () => {
+  if (browser) await browser.close().catch(() => {});
+  if (server)  server.kill();
+});
