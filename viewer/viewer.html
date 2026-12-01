@@ -32,30 +32,29 @@
       <div class="info">
         This disk is sealed with a passphrase. Enter it to view the contents.
       </div>
-      
+
       <label for="passphrase">Passphrase:</label>
       <input type="password" id="passphrase" placeholder="Enter passphrase" autofocus>
-      
+
       <button id="open-btn" onclick="decryptDisk()">Open Disk</button>
-      
+
       <div id="error-message" class="error hidden"></div>
     </div>
-    
+
     <div id="unlocked-view" class="hidden">
       <div class="info">
         Disk opened successfully. The contents below have been verified with SHA-256.
       </div>
       <strong id="unlocked-count" style="display:block;margin-bottom:1rem;" aria-live="polite"></strong>
-      
+
       <h2>Contents</h2>
       <div id="file-list" class="file-list"></div>
     </div>
   </div>
 
-  <script type="application/json" id="label">{}</script>
+  %%LABEL_JSON_ELEMENT%%
   <script>
-    // Will be replaced with actual viewer.js code during build
-    // This is a placeholder that shows the structure
+%%VIEWER_JS%%
   </script>
 </body>
 </html>

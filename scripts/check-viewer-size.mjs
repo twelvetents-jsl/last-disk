@@ -34,11 +34,8 @@ async function checkSize() {
   const jsContent = fs.readFileSync(viewerJsPath, 'utf-8');
   const htmlContent = fs.readFileSync(viewerHtmlPath, 'utf-8');
 
-  // Calculate size (JS embedded in HTML)
-  const combined = htmlContent.replace(
-    /<script>\s*\/\/ Will be replaced with actual viewer\.js code during build.*?<\/script>/s,
-    `<script>\n${jsContent}\n</script>`
-  );
+  // Calculate size (JS embedded in HTML via the %%VIEWER_JS%% placeholder)
+  const combined = htmlContent.replace('%%VIEWER_JS%%', jsContent);
 
   const bytes = new TextEncoder().encode(combined).length;
 

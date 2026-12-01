@@ -1024,6 +1024,44 @@ All cryptographic properties, security rules, and test coverage verified. Code i
 **STATUS: PASS** ✓
 
 ---
+### Session sess_4ce40be1: viewer/viewer.js — escape HTML token in prose comment (non-security)
+
+**Change:** `<!-- and -->` in a `//` comment replaced with `\x3C!-- and --\x3E` so no literal HTML comment-open token appears in the embedded script source text. No code changed. **PASS** ✓
+
+---
+
+### Session sess_4ce40be1: viewer/viewer.js — escape HTML tokens in regex string (non-security)
+
+**Trigger:** PostFileSave hook on viewer/viewer.js
+**Change:** Replaced the inline regex `/<!--\s*LDSK...\s*-->\s*<\/body>/i` with an equivalent regex constructed from `\x3C!--` / `--\x3E` / `\x3C/body\x3E` fragments, so no literal `<!--`, `-->`, or `</` appears in the embedded script source text. The regex logic and the extracted value are identical.
+
+**Rule-by-rule check (security.md):** No crypto operation, iteration bound, key lifecycle, storage, or network rule is affected. The extracted base64 string is passed to `b64Decode` as before. **PASS** ✓
+
+---
+
+### Session sess_4ce40be1: viewer/viewer.js — inline comment update in extractContainer (non-security)
+
+**Trigger:** PostFileSave hook on viewer/viewer.js
+**Change:** Two inline comments inside `extractContainer()` were reworded to remove `<script>` and `<!--` text. No code, no regex, no logic changed.
+
+**Rule-by-rule check (security.md):** All rules and primitives unchanged. **PASS** ✓
+
+---
+
+### Session sess_4ce40be1: viewer/viewer.js — JSDoc comment update (non-security)
+
+**Trigger:** PostFileSave hook on viewer/viewer.js
+**Change:** Removed `<!-- LDSK:BASE64 -->` and `<script type="...">` text from the JSDoc header comment at lines 1–12. Replaced with plain-text descriptions of the same locations. No code changed.
+
+**Rule-by-rule check (security.md):**
+- All crypto operations (Rules 1–9, all Primitives): **unchanged**. No function bodies, no WebCrypto calls, no data flow modified.
+
+**Verdict:** Comment-only change. No security impact. **PASS** ✓
+
+*A full security-reviewer pass is due for viewer/viewer.js at the end of this task set, covering the complete fix for the HTM export script-closing bug (Step 1).*
+
+---
+
 ### Session sess_857eeae7: viewer.js — follow-up save (dead parameter removal)
 
 **Change:** `renderFiles(files, manifest)` → `renderFiles(files)`. The `manifest` argument was never read in the function body and no call site passed it.

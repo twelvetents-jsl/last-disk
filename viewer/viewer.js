@@ -5,9 +5,9 @@
  * No external dependencies.  Works offline from file://.
  * CSP: default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'
  *
- * Container location: <!-- LDSK:BASE64 --> comment in the HTML body,
- * or <script type="application/octet-stream" id="ldsk">BASE64</script>.
- * Label:              <script type="application/json" id="label">{}</script>
+ * Container location: LDSK data comment immediately before <\/body>,
+ * or the element with id="ldsk".
+ * Label:              element with id="label".
  */
 
 // ── Initialise label ──────────────────────────────────────────────────────
@@ -51,15 +51,23 @@ function hideError() {
 // ── Extract LDSK bytes from document ─────────────────────────────────────
 
 function extractContainer() {
-  // Try <script type="application/octet-stream" id="ldsk">
+  // Try element with id="ldsk"
   const ldskEl = document.getElementById('ldsk');
   if (ldskEl) {
     const b64 = ldskEl.textContent.trim();
     if (b64) return b64Decode(b64);
   }
-  // Try <!-- LDSK:data:application/octet-stream;base64,BASE64 --> immediately before </body>
+  // Try LDSK data comment immediately before the closing body tag.
+  // Use escaped forms of \x3C!-- and --\x3E to keep the HTML parser out of
+  // "script data escaped" state when this code is embedded in a script element.
   const html = document.documentElement.outerHTML;
-  const m = html.match(/<!--\s*LDSK:data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)\s*-->\s*<\/body>/i);
+  const commentOpen  = '\x3C!--';
+  const commentClose = '--\x3E';
+  const bodyClose    = '\x3C/body\x3E';
+  const re = new RegExp(
+    commentOpen  + '\\s*LDSK:data:application\\/octet-stream;base64,([A-Za-z0-9+\\/=]+)\\s*' +
+    commentClose + '\\s*' + bodyClose, 'i');
+  const m = html.match(re);
   if (m) return b64Decode(m[1]);
   return null;
 }

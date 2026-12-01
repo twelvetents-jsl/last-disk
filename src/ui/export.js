@@ -46,15 +46,19 @@ export async function exportDisk(params) {
 
 function createHTM(base64Container, label, viewerTemplate) {
   const labelJson = JSON.stringify(label || {});
-  let htm = viewerTemplate
-    .replace(
-      /<script type="application\/json" id="label">.*?<\/script>/s,
-      `<script type="application/json" id="label">${labelJson}</script>`
-    )
-    .replace(
-      /<\/body>/,
-      `<!-- LDSK:data:application/octet-stream;base64,${base64Container} -->\n</body>`
-    );
+  const labelElement = `<script type="application/json" id="label">${labelJson}<\/script>`;
+
+  // Replace the unique placeholder that build-viewer.mjs leaves in the template.
+  // This placeholder occurs exactly once and never appears inside the viewer JS code.
+  let htm = viewerTemplate.replace('%%LABEL_JSON_ELEMENT%%', labelElement);
+
+  // Append the LDSK data comment immediately before </body>.
+  // The viewer's extractContainer() finds it with a regex built from \x3C!-- / --\x3E
+  // fragments so no literal HTML comment token appears inside the <script> block.
+  htm = htm.replace(
+    '<\/body>',
+    `\x3C!-- LDSK:data:application/octet-stream;base64,${base64Container} --\x3E\n<\/body>`
+  );
   return new TextEncoder().encode(htm);
 }
 
