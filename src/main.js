@@ -128,9 +128,16 @@ function render(route) {
     if (gen !== _renderGen) return; // a later render superseded us
     main.innerHTML = '';
     while (scratch.firstChild) main.appendChild(scratch.firstChild);
-    // Transfer any subscription handles the mounter placed on scratch
-    if (scratch._floppyUnsub) { main._floppyUnsub = scratch._floppyUnsub; scratch._floppyUnsub = null; }
-    if (scratch._itemsUnsub)  { main._itemsUnsub  = scratch._itemsUnsub;  scratch._itemsUnsub  = null; }
+    // A mounter that subscribes to the store re-renders the element it was given,
+    // and that element is the detached scratch div. Drop those subscriptions and
+    // re-render this route instead, so store changes reach the visible screen.
+    for (const key of ['_floppyUnsub', '_itemsUnsub']) {
+      if (scratch[key]) {
+        scratch[key]();
+        scratch[key] = null;
+        main[key] = subscribe(() => { if (_currentRoute === route) render(route); });
+      }
+    }
     main.focus({ preventScroll: true });
   };
   if (result && typeof result.then === 'function') {
